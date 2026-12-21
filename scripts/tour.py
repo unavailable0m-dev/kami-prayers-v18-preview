@@ -1,4 +1,4 @@
-import re, subprocess, time, os, sys
+import re, subprocess, time, os
 
 OUT = "out"
 os.makedirs(OUT, exist_ok=True)
@@ -15,9 +15,7 @@ def dump(tag):
     sh("adb shell uiautomator dump /sdcard/ui.xml")
     sh(f"adb pull /sdcard/ui.xml {OUT}/ui_{tag}.xml")
     p = f"{OUT}/ui_{tag}.xml"
-    if not os.path.exists(p):
-        return ""
-    return open(p, encoding="utf-8", errors="replace").read()
+    return open(p, encoding="utf-8", errors="replace").read() if os.path.exists(p) else ""
 
 NODE = re.compile(r"<node[^>]*>")
 
@@ -31,17 +29,30 @@ def nodes(xml):
         x1, y1, x2, y2 = map(int, b.groups())
         t = re.search(r'\btext="([^"]*)"', s)
         d = re.search(r'content-desc="([^"]*)"', s)
-        c = re.search(r'class="([^"]*)"', s)
         res.append(dict(x1=x1, y1=y1, x2=x2, y2=y2,
                         text=(t.group(1) if t else ""),
                         desc=(d.group(1) if d else ""),
-                        cls=(c.group(1) if c else ""),
-                        clickable='clickable="true"' in s,
-                        scrollable='scrollable="true"' in s))
+                        clickable='clickable="true"' in s))
     return res
+
+def labels(ns):
+    return [(n["text"] or n["desc"])[:60] for n in ns if (n["text"] or n["desc"])]
+
+def find(ns, pat):
+    for n in ns:
+        lab = (n["text"] or n["desc"]).strip()
+        if lab and re.search(pat, lab):
+            return n
+    return None
 
 def tap(x, y):
     sh(f"adb shell input tap {x} {y}")
+
+def tap_node(n, why):
+    cx, cy = (n["x1"] + n["x2"]) // 2, (n["y1"] + n["y2"]) // 2
+    print(f"-- tap [{why}] '{n['text'] or n['desc']}' at {cx},{cy}", flush=True)
+    tap(cx, cy)
+    time.sleep(5)
 
 def shot(name):
     subprocess.run(f"adb exec-out screencap -p > {OUT}/{name}", shell=True)
@@ -49,11 +60,50 @@ def shot(name):
 W, H = screen_size()
 print("screen", W, H, flush=True)
 
-AFFIRM = re.compile(r"(بدون|تخطي|skip|not now|later|متابعة|continue|next|التالي|حفظ|save|done|تم|"
-                    r"ابدأ|start|موافق|ok|allow|السماح|got it|حسنا)", re.I)
-BLOCK = re.compile(r"(إعدادات إمكانية الوصول|accessibility settings|فتح إعدادات)", re.I)
+# 1) skip the widget-glass accessibility explainer
+for i in range(3):
+    ns = nodes(dump(f"a{i}"))
+    n = find(ns, r"المتابعة بدون")
+    if not n:
+        print("-- no accessibility screen", flush=True)
+        break
+    tap_node(n, "skip-accessibility")
 
-# walk through first-run screens until a bottom navigation bar shows up
+# 2) first-run city + calculation method setup
+ns = nodes(dump("setup"))
+print("-- setup labels:", labels(ns), flush=True)
+if find(ns, r"خلّينا نضبط المواقيت"):
+    n = find(ns, r"^استخدم موقعي$")
+    if n:
+        tap_node(n, "use-my-location")
+        time.sleep(3)
+    ns = nodes(dump("setup2"))
+    print("-- after location:", labels(ns), flush=True)
+    if find(ns, r"لسه مختارتش طريقة الحساب"):
+        n = find(ns, r"اختيار طريقة الحساب")
+        if n:
+            tap_node(n, "open-method-picker")
+            shot("03_method_picker.png")
+            ns2 = nodes(dump("method"))
+            print("-- method picker labels:", labels(ns2)[:40], flush=True)
+            pick = find(ns2, r"مصر|Egyptian|Egypt")
+            if not pick:
+                opts = [x for x in ns2 if x["clickable"] and (x["text"] or x["desc"])
+                        and not re.search(r"إلغاء|رجوع|إغلاق|close|cancel", x["text"] or x["desc"])
+                        and x["y1"] > 300]
+                pick = opts[0] if opts else None
+            if pick:
+                tap_node(pick, "pick-method")
+                shot("04_method_picked.png")
+    ns = nodes(dump("setup3"))
+    print("-- before confirm:", labels(ns), flush=True)
+    n = find(ns, r"تأكيد وفتح التطبيق")
+    if n:
+        tap_node(n, "confirm-setup")
+        time.sleep(8)
+        shot("05_home.png")
+        print("-- home labels:", labels(nodes(dump("home"))), flush=True)
+
 def bottom_candidates(ns):
     cands = [n for n in ns if n["clickable"] and n["y1"] > H * 0.78
              and (n["x2"] - n["x1"]) < W * 0.5 and n["y2"] > n["y1"]]
@@ -67,56 +117,25 @@ def bottom_candidates(ns):
         tabs.append(n)
     return tabs
 
-tabs = []
-for i in range(9):
-    xml = dump(f"step{i}")
-    ns = nodes(xml)
-    texts = [(n["text"] or n["desc"]) for n in ns if (n["text"] or n["desc"])]
-    print(f"-- step {i} labels: {texts[:12]}", flush=True)
-    shot(f"0{i}_step{i}.png")
-    tabs = bottom_candidates(ns)
-    print(f"-- step {i} bottom candidates: {len(tabs)}", flush=True)
-    if len(tabs) >= 3:
-        break
-    hit = None
-    for n in ns:
-        lab = (n["text"] or n["desc"]).strip()
-        if not lab or BLOCK.search(lab) or len(lab) > 60:
-            continue
-        if AFFIRM.search(lab):
-            hit = n
-            break
-    if not hit:
-        print("-- no advance button found, stopping walk", flush=True)
-        break
-    cx, cy = (hit["x1"] + hit["x2"]) // 2, (hit["y1"] + hit["y2"]) // 2
-    print(f"-- tapping '{hit['text'] or hit['desc']}' at {cx},{cy}", flush=True)
-    tap(cx, cy)
-    time.sleep(5)
-
-shot("02_after_onboarding.png")
-
-print("-- bottom clickable candidates:", [(n["x1"], n["x2"], n["y1"], n["y2"], n["text"] or n["desc"]) for n in tabs], flush=True)
-
+ns = nodes(dump("nav"))
+tabs = bottom_candidates(ns)
+print("-- bottom candidates:", [(n["x1"], n["x2"], n["text"] or n["desc"]) for n in tabs], flush=True)
 if len(tabs) < 3:
-    print("-- fallback to fixed 5-slot bottom bar", flush=True)
+    print("-- fallback 5-slot bottom bar", flush=True)
     y = int(H * 0.945)
     tabs = [dict(x1=int(W * i / 5), x2=int(W * (i + 1) / 5), y1=y, y2=y, text=f"slot{i}", desc="") for i in range(5)]
 
-# start recording, then tour the tabs
 sh("adb shell rm -f /sdcard/preview.mp4")
-subprocess.Popen("adb shell screenrecord --bit-rate 6000000 --time-limit 120 /sdcard/preview.mp4", shell=True)
+subprocess.Popen("adb shell screenrecord --bit-rate 6000000 --time-limit 150 /sdcard/preview.mp4", shell=True)
 time.sleep(3)
 
 for i, n in enumerate(tabs, start=1):
     cx, cy = (n["x1"] + n["x2"]) // 2, (n["y1"] + n["y2"]) // 2
     print(f"-- tap tab {i} at {cx},{cy}", flush=True)
     tap(cx, cy)
-    time.sleep(5)
+    time.sleep(6)
     shot(f"1{i}_tab{i}.png")
-    xml = dump(f"tab{i}")
-    lab = [(x["text"] or x["desc"]) for x in nodes(xml) if (x["text"] or x["desc"])]
-    print(f"-- tab {i} labels: {lab[:25]}", flush=True)
+    print(f"-- tab {i} labels:", labels(nodes(dump(f"tab{i}")))[:25], flush=True)
     time.sleep(2)
 
 sh("adb shell pkill -INT screenrecord || adb shell killall -INT screenrecord")
