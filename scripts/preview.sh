@@ -25,6 +25,7 @@ for p in android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARS
   adb shell pm grant com.kami.prayers "$p" 2>&1 | tee -a out/install.txt
 done
 
+adb emu geo fix 31.0019 30.7885 || true   # Tanta, Egypt (lon lat)
 adb logcat -c || true
 ACT=$(adb shell cmd package resolve-activity --brief com.kami.prayers | tail -1 | tr -d '\r')
 echo "launcher activity: $ACT" | tee out/launch.txt
