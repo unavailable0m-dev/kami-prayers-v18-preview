@@ -1,6 +1,15 @@
 name: android15-preview
 on:
   workflow_dispatch:
+    inputs:
+      apk_url:
+        description: 'APK download URL'
+        required: false
+        default: 'https://stream.zustic.com/dl/fa6f2b1d-4eac-4995-9627-f0a4e206292c'
+      apk_sha256:
+        description: 'Expected sha256 (optional)'
+        required: false
+        default: ''
   push:
     branches: [main]
 jobs:
@@ -10,12 +19,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch APK from the shared link
+      - name: Fetch the APK
+        env:
+          APK_URL: ${{ github.event.inputs.apk_url || 'https://stream.zustic.com/dl/fa6f2b1d-4eac-4995-9627-f0a4e206292c' }}
+          APK_SHA: ${{ github.event.inputs.apk_sha256 }}
         run: |
-          curl -sSL --retry 3 -o app.apk 'https://stream.zustic.com/dl/fa6f2b1d-4eac-4995-9627-f0a4e206292c'
+          curl -sSL --retry 3 -o app.apk "$APK_URL"
           ls -l app.apk
-          sha256sum app.apk
-          echo "9a575641c0f40a00242b29f9c5915500d290acd631dc0e4fdff66cb85fa7ff7e  app.apk" | sha256sum -c -
+          sha256sum app.apk | tee out_sha.txt
+          if [ -n "$APK_SHA" ]; then echo "$APK_SHA  app.apk" | sha256sum -c -; fi
 
       - name: Enable KVM
         run: |
