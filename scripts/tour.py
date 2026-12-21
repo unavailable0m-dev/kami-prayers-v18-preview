@@ -30,7 +30,8 @@ def nodes(xml):
         x1, y1, x2, y2 = map(int, b.groups())
         t = re.search(r'\btext="([^"]*)"', s)
         d = re.search(r'content-desc="([^"]*)"', s)
-        res.append(dict(x1=x1, y1=y1, x2=x2, y2=y2,
+        c = re.search(r'class="([^"]*)"', s)
+        res.append(dict(cls=(c.group(1) if c else ""), x1=x1, y1=y1, x2=x2, y2=y2,
                         text=(t.group(1) if t else ""),
                         desc=(d.group(1) if d else ""),
                         clickable='clickable="true"' in s))
@@ -54,6 +55,21 @@ def tap_node(n, why):
     print(f"-- tap [{why}] '{n['text'] or n['desc']}' at {cx},{cy}", flush=True)
     tap(cx, cy)
     time.sleep(5)
+
+def first_option(ns, prefer=None):
+    if prefer:
+        n = find(ns, prefer)
+        if n:
+            return n
+    opts = [x for x in ns if x["clickable"] and (x["text"] or x["desc"])
+            and not re.search(r"إلغاء|رجوع|إغلاق|close|cancel", x["text"] or x["desc"])
+            and x["y1"] > 300]
+    return opts[0] if opts else None
+
+def sheet_open(tag, title):
+    ns = nodes(dump(tag))
+    print(f"-- {tag} labels:", labels(ns)[:12], flush=True)
+    return find(ns, title) is not None, ns
 
 def shot(name):
     subprocess.run(f"adb exec-out screencap -p > {OUT}/{name}", shell=True)
@@ -100,36 +116,55 @@ for i in range(3):
 ns = nodes(dump("setup"))
 print("-- setup labels:", labels(ns), flush=True)
 if find(ns, r"خلّينا نضبط المواقيت"):
-    n = find(ns, r"^استخدم موقعي$")
+    n = find(ns, r"اختيار المدينة")
     if n:
-        tap_node(n, "use-my-location")
-        time.sleep(4)
+        tap_node(n, "open-city-picker")
+        shot("03_city_picker.png")
+        ns2 = nodes(dump("city"))
+        print("-- city picker labels:", labels(ns2)[:40], flush=True)
+        pick = first_option(ns2, r"طنطا|Tanta|القاهرة|Cairo|مصر|Egypt")
+        if pick:
+            tap_node(pick, "pick-city")
+            time.sleep(3)
+            still, ns3 = sheet_open("city2", r"اختار المدينة")
+            if still and pick:
+                tap_node(pick, "pick-city-retry")
+                time.sleep(3)
     ns = nodes(dump("setup2"))
-    print("-- after location:", labels(ns), flush=True)
-    if find(ns, r"لسه مختارتش طريقة الحساب"):
-        n = find(ns, r"اختيار طريقة الحساب")
-        if n:
-            tap_node(n, "open-method-picker")
-            shot("03_method_picker.png")
-            ns2 = nodes(dump("method"))
-            print("-- method picker labels:", labels(ns2)[:40], flush=True)
-            pick = find(ns2, r"مصر|Egyptian|Egypt")
+    print("-- after city:", labels(ns), flush=True)
+    n = find(ns, r"اختيار طريقة الحساب")
+    if n:
+        tap_node(n, "open-method-picker")
+        shot("04_method_picker.png")
+        for attempt in range(3):
+            ns2 = nodes(dump(f"method{attempt}"))
+            print(f"-- method picker labels ({attempt}):", labels(ns2)[:10], flush=True)
+            pick = find(ns2, r"Egyptian|Egypt")
             if not pick:
-                opts = [x for x in ns2 if x["clickable"] and (x["text"] or x["desc"])
-                        and not re.search(r"إلغاء|رجوع|إغلاق|close|cancel", x["text"] or x["desc"])
-                        and x["y1"] > 300]
-                pick = opts[0] if opts else None
-            if pick:
-                tap_node(pick, "pick-method")
-                shot("04_method_picked.png")
+                pick = first_option(ns2)
+            if not pick:
+                break
+            tap_node(pick, f"pick-method-{attempt}")
+            time.sleep(3)
+            still, _ = sheet_open(f"mcheck{attempt}", r"اختار طريقة الحساب")
+            if not still:
+                print("-- method sheet closed", flush=True)
+                break
+        shot("05_method_picked.png")
     ns = nodes(dump("setup3"))
     print("-- before confirm:", labels(ns), flush=True)
-    n = find(ns, r"تأكيد وفتح التطبيق")
-    if n:
-        tap_node(n, "confirm-setup")
-        time.sleep(10)
-        shot("05_home.png")
-        print("-- home labels:", labels(nodes(dump("home"))), flush=True)
+    for attempt in range(3):
+        n = find(ns, r"تأكيد وفتح التطبيق")
+        if not n:
+            break
+        tap_node(n, f"confirm-setup-{attempt}")
+        time.sleep(8)
+        ns = nodes(dump(f"afterconfirm{attempt}"))
+        labs = labels(ns)
+        print(f"-- after confirm ({attempt}):", labs[:12], flush=True)
+        if not find(ns, r"خلّينا نضبط المواقيت"):
+            break
+    shot("06_home.png")
 
 # 3) tour the tabs
 ns = nodes(dump("nav"))
