@@ -30,7 +30,7 @@ adb logcat -c || true
 ACT=$(adb shell cmd package resolve-activity --brief com.kami.prayers | tail -1 | tr -d '\r')
 echo "launcher activity: $ACT" | tee out/launch.txt
 adb shell am start -W -n "$ACT" 2>&1 | tee -a out/launch.txt
-sleep 12
+sleep 20
 adb exec-out screencap -p > out/01_launch.png
 echo "pid after launch: $(adb shell pidof com.kami.prayers)" | tee -a out/launch.txt
 
