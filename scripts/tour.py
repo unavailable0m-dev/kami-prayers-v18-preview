@@ -2,13 +2,14 @@ import re, subprocess, time, os
 
 OUT = "out"
 os.makedirs(OUT, exist_ok=True)
+ANR = re.compile(r"isn't responding|Not responding|لا يستجيب", re.I)
+TABNAMES = re.compile(r"^(الصلاة|المواقيت|القبلة|المسبحة|التسبيح|الأذكار|الاذكار|الإعدادات|الاعدادات|Settings|Prayer|Qibla|Tasbih|Adhkar)$")
 
 def sh(cmd):
     return subprocess.run(cmd, shell=True, text=True, capture_output=True).stdout
 
 def screen_size():
-    s = sh("adb shell wm size")
-    m = re.search(r"(\d+)x(\d+)", s)
+    m = re.search(r"(\d+)x(\d+)", sh("adb shell wm size"))
     return (int(m.group(1)), int(m.group(2))) if m else (1080, 2400)
 
 def dump(tag):
@@ -57,8 +58,34 @@ def tap_node(n, why):
 def shot(name):
     subprocess.run(f"adb exec-out screencap -p > {OUT}/{name}", shell=True)
 
+def clear_anr(tag):
+    ns = nodes(dump(tag))
+    if any(ANR.search(l) for l in labels(ns)):
+        n = find(ns, r"^Wait$") or find(ns, r"^Close app$") or find(ns, r"^انتظار$")
+        if n:
+            tap_node(n, "dismiss-anr")
+            time.sleep(4)
+            return True
+    return False
+
 W, H = screen_size()
 print("screen", W, H, flush=True)
+
+# wait until the app's own UI is in front, clearing system ANR dialogs
+ns = []
+for i in range(12):
+    ns = nodes(dump(f"w{i}"))
+    labs = labels(ns)
+    print(f"-- probe {i}:", labs[:6], flush=True)
+    if any(ANR.search(l) for l in labs):
+        n = find(ns, r"^Wait$") or find(ns, r"^Close app$") or find(ns, r"^انتظار$")
+        if n:
+            tap_node(n, "dismiss-anr")
+            time.sleep(4)
+            continue
+    if find(ns, r"المتابعة بدون") or find(ns, r"خلّينا نضبط") or find(ns, TABNAMES):
+        break
+    time.sleep(6)
 
 # 1) skip the widget-glass accessibility explainer
 for i in range(3):
@@ -76,7 +103,7 @@ if find(ns, r"خلّينا نضبط المواقيت"):
     n = find(ns, r"^استخدم موقعي$")
     if n:
         tap_node(n, "use-my-location")
-        time.sleep(3)
+        time.sleep(4)
     ns = nodes(dump("setup2"))
     print("-- after location:", labels(ns), flush=True)
     if find(ns, r"لسه مختارتش طريقة الحساب"):
@@ -100,26 +127,26 @@ if find(ns, r"خلّينا نضبط المواقيت"):
     n = find(ns, r"تأكيد وفتح التطبيق")
     if n:
         tap_node(n, "confirm-setup")
-        time.sleep(8)
+        time.sleep(10)
         shot("05_home.png")
         print("-- home labels:", labels(nodes(dump("home"))), flush=True)
 
-def bottom_candidates(ns):
+# 3) tour the tabs
+ns = nodes(dump("nav"))
+print("-- nav labels:", labels(ns)[:30], flush=True)
+tabs = [n for n in ns if TABNAMES.match((n["text"] or n["desc"]).strip())]
+if len(tabs) < 3:
     cands = [n for n in ns if n["clickable"] and n["y1"] > H * 0.78
              and (n["x2"] - n["x1"]) < W * 0.5 and n["y2"] > n["y1"]]
     seen, tabs = set(), []
     for n in sorted(cands, key=lambda n: (n["x1"] + n["x2"]) // 2):
         cx = (n["x1"] + n["x2"]) // 2
-        key = round(cx / (W / 20))
-        if key in seen:
+        k = round(cx / (W / 20))
+        if k in seen:
             continue
-        seen.add(key)
+        seen.add(k)
         tabs.append(n)
-    return tabs
-
-ns = nodes(dump("nav"))
-tabs = bottom_candidates(ns)
-print("-- bottom candidates:", [(n["x1"], n["x2"], n["text"] or n["desc"]) for n in tabs], flush=True)
+print("-- tab targets:", [(n["x1"], n["x2"], (n["text"] or n["desc"])) for n in tabs], flush=True)
 if len(tabs) < 3:
     print("-- fallback 5-slot bottom bar", flush=True)
     y = int(H * 0.945)
@@ -130,10 +157,11 @@ subprocess.Popen("adb shell screenrecord --bit-rate 6000000 --time-limit 150 /sd
 time.sleep(3)
 
 for i, n in enumerate(tabs, start=1):
+    clear_anr(f"pre{i}")
     cx, cy = (n["x1"] + n["x2"]) // 2, (n["y1"] + n["y2"]) // 2
     print(f"-- tap tab {i} at {cx},{cy}", flush=True)
     tap(cx, cy)
-    time.sleep(6)
+    time.sleep(7)
     shot(f"1{i}_tab{i}.png")
     print(f"-- tab {i} labels:", labels(nodes(dump(f"tab{i}")))[:25], flush=True)
     time.sleep(2)
