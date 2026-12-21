@@ -49,43 +49,53 @@ def shot(name):
 W, H = screen_size()
 print("screen", W, H, flush=True)
 
-AFFIRM = re.compile(r"^(allow|ok|continue|next|skip|got it|save|done|start|agree|"
-                    r"السماح|موافق|متابعة|التالي|حفظ|تم|ابدأ|تخطي|حسنا|أوافق|استمرار)$", re.I)
+AFFIRM = re.compile(r"(بدون|تخطي|skip|not now|later|متابعة|continue|next|التالي|حفظ|save|done|تم|"
+                    r"ابدأ|start|موافق|ok|allow|السماح|got it|حسنا)", re.I)
+BLOCK = re.compile(r"(إعدادات إمكانية الوصول|accessibility settings|فتح إعدادات)", re.I)
 
-# dismiss first-run dialogs / onboarding
-for i in range(5):
-    xml = dump(f"dismiss{i}")
+# walk through first-run screens until a bottom navigation bar shows up
+def bottom_candidates(ns):
+    cands = [n for n in ns if n["clickable"] and n["y1"] > H * 0.78
+             and (n["x2"] - n["x1"]) < W * 0.5 and n["y2"] > n["y1"]]
+    seen, tabs = set(), []
+    for n in sorted(cands, key=lambda n: (n["x1"] + n["x2"]) // 2):
+        cx = (n["x1"] + n["x2"]) // 2
+        key = round(cx / (W / 20))
+        if key in seen:
+            continue
+        seen.add(key)
+        tabs.append(n)
+    return tabs
+
+tabs = []
+for i in range(9):
+    xml = dump(f"step{i}")
     ns = nodes(xml)
     texts = [(n["text"] or n["desc"]) for n in ns if (n["text"] or n["desc"])]
-    print(f"-- dismiss round {i}: {texts[:40]}", flush=True)
+    print(f"-- step {i} labels: {texts[:12]}", flush=True)
+    shot(f"0{i}_step{i}.png")
+    tabs = bottom_candidates(ns)
+    print(f"-- step {i} bottom candidates: {len(tabs)}", flush=True)
+    if len(tabs) >= 3:
+        break
     hit = None
     for n in ns:
         lab = (n["text"] or n["desc"]).strip()
-        if lab and AFFIRM.match(lab):
+        if not lab or BLOCK.search(lab) or len(lab) > 60:
+            continue
+        if AFFIRM.search(lab):
             hit = n
             break
     if not hit:
+        print("-- no advance button found, stopping walk", flush=True)
         break
     cx, cy = (hit["x1"] + hit["x2"]) // 2, (hit["y1"] + hit["y2"]) // 2
-    print(f"-- tapping affirm '{hit['text'] or hit['desc']}' at {cx},{cy}", flush=True)
+    print(f"-- tapping '{hit['text'] or hit['desc']}' at {cx},{cy}", flush=True)
     tap(cx, cy)
-    time.sleep(4)
+    time.sleep(5)
 
 shot("02_after_onboarding.png")
 
-# find bottom navigation candidates
-xml = dump("nav")
-ns = nodes(xml)
-print("-- all labelled nodes:", [(n["text"] or n["desc"]) for n in ns if (n["text"] or n["desc"])][:60], flush=True)
-cands = [n for n in ns if n["clickable"] and n["y1"] > H * 0.78 and (n["x2"] - n["x1"]) < W * 0.5 and n["y2"] > n["y1"]]
-seen, tabs = set(), []
-for n in sorted(cands, key=lambda n: (n["x1"] + n["x2"]) // 2):
-    cx = (n["x1"] + n["x2"]) // 2
-    key = round(cx / (W / 20))
-    if key in seen:
-        continue
-    seen.add(key)
-    tabs.append(n)
 print("-- bottom clickable candidates:", [(n["x1"], n["x2"], n["y1"], n["y2"], n["text"] or n["desc"]) for n in tabs], flush=True)
 
 if len(tabs) < 3:
