@@ -196,7 +196,9 @@ for i, n in enumerate(tabs, start=1):
     cx, cy = (n["x1"] + n["x2"]) // 2, (n["y1"] + n["y2"]) // 2
     print(f"-- tap tab {i} at {cx},{cy}", flush=True)
     tap(cx, cy)
-    time.sleep(7)
+    time.sleep(8)
+    tap(cx, cy)
+    time.sleep(8)
     shot(f"1{i}_tab{i}.png")
     print(f"-- tab {i} labels:", labels(nodes(dump(f"tab{i}")))[:25], flush=True)
     time.sleep(2)
