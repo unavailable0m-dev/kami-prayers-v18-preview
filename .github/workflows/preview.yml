@@ -1,0 +1,45 @@
+name: android15-preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch APK from the shared link
+        run: |
+          curl -sSL --retry 3 -o app.apk 'https://stream.zustic.com/dl/fa6f2b1d-4eac-4995-9627-f0a4e206292c'
+          ls -l app.apk
+          sha256sum app.apk
+          echo "9a575641c0f40a00242b29f9c5915500d290acd631dc0e4fdff66cb85fa7ff7e  app.apk" | sha256sum -c -
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Boot Android 15 emulator and capture preview
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          emulator-boot-timeout: 2400
+          script: bash scripts/preview.sh
+
+      - name: Upload preview artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview
+          path: out/**
+          if-no-files-found: warn
