@@ -2,7 +2,7 @@
 set -uxo pipefail
 mkdir -p out
 adb shell getprop ro.build.version.release | tee out/device.txt
-adb install -r -g app.apk 2>&1 | tee -a out/install.txt
+adb install -r -g test/app.apk 2>&1 | tee -a out/install.txt
 adb shell dumpsys package com.kami.prayers | grep -E 'versionCode|versionName' | head -4 | tee -a out/install.txt
 adb shell appops set com.kami.prayers REQUEST_INSTALL_PACKAGES allow 2>&1 | tee -a out/install.txt
 for p in android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION android.permission.POST_NOTIFICATIONS; do adb shell pm grant com.kami.prayers "$p" || true; done
