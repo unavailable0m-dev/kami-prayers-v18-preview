@@ -21,8 +21,9 @@ def nodes(xml):
         x1, y1, x2, y2 = map(int, b.groups())
         t = re.search(r'\btext="([^"]*)"', s)
         d = re.search(r'content-desc="([^"]*)"', s)
-        out.append(dict(x=(x1+x2)//2, y=(y1+y2)//2,
-                        text=((t.group(1) if t else "") or (d.group(1) if d else ""))))
+        out.append(dict(x=(x1 + x2) // 2, y=(y1 + y2) // 2,
+                        text=((t.group(1) if t else "") or (d.group(1) if d else "")),
+                        cls=(re.search(r'class="([^"]*)"', s).group(1) if re.search(r'class="([^"]*)"', s) else "")))
     return out
 
 def find(ns, pat):
@@ -31,60 +32,144 @@ def find(ns, pat):
             return n
     return None
 
+def labels(ns):
+    return [n["text"][:36] for n in ns if n["text"]]
+
 def tap(n, why):
-    print(f"-- tap [{why}] '{n['text']}' at {n['x']},{n['y']}", flush=True)
+    print(f"-- tap [{why}] '{n['text'][:40]}' at {n['x']},{n['y']}", flush=True)
     sh(f"adb shell input tap {n['x']} {n['y']}")
+    time.sleep(3)
 
 def shot(name):
     sh(f"adb exec-out screencap -p > {OUT}/{name}.png")
 
-print("== update flow start", flush=True)
-xml = dump("a_update_screen")
-ns = nodes(xml)
-print("labels:", [n["text"][:40] for n in ns if n["text"]], flush=True)
+def scroll():
+    sh("adb shell input swipe 540 1900 540 700 400")
+    time.sleep(2)
 
-b = find(ns, "التحقق من وجود تحديث")
-if b:
-    tap(b, "check")
-    time.sleep(12)
-    shot("21_after_check")
-    ns = nodes(dump("b_after_check"))
-    print("labels:", [n["text"][:40] for n in ns if n["text"]], flush=True)
-    if find(ns, "تحديث متاح"):
-        print("RESULT: check=OK found-update", flush=True)
-        inst = find(ns, "تحديث الآن")
-        if inst:
-            tap(inst, "install-now")
-            ok = False
-            for i in range(18):
-                time.sleep(10)
-                shot(f"22_download_{i:02d}")
-                ns = nodes(dump(f"c_dl_{i:02d}"))
-                labels = [n["text"] for n in ns if n["text"]]
-                print(i, "labels:", [x[:30] for x in labels][:12], flush=True)
-                pkg = find(ns, r"^(Update|تحديث|Install|تثبيت)$")
-                if pkg:
-                    tap(pkg, "installer-confirm")
-                    ok = True
-                    break
-                if find(ns, "فشل|تعذر"):
-                    print("RESULT: download=FAILED", flush=True)
-                    break
-            time.sleep(20)
-            shot("23_after_install")
-            ns = nodes(dump("d_after_install"))
-            print("labels:", [n["text"][:40] for n in ns if n["text"]], flush=True)
-            for pat in ("Done|تم|Open|فتح"):
-                n = find(ns, pat)
-                if n:
-                    tap(n, "close-installer")
-                    break
+print("== flow start", flush=True)
+ns = nodes(dump("s0"))
+print("s0:", labels(ns), flush=True)
+
+# 1. accessibility explanation screen
+if find(ns, "المتابعة بدون الصلاحية"):
+    tap(find(ns, "المتابعة بدون الصلاحية"), "skip-accessibility")
+    ns = nodes(dump("s1"))
+    print("s1:", labels(ns), flush=True)
+
+# 2. update dialog
+if find(ns, "تحديث متاح"):
+    shot("21_update_dialog")
+    print("RESULT: startup update dialog shown", flush=True)
+    later = find(ns, "لاحقًا")
+    if later:
+        tap(later, "later")
+    ns = nodes(dump("s2"))
+    print("s2:", labels(ns), flush=True)
+
+# 3. first-run setup
+for i in range(6):
+    if not find(ns, "تأكيد وفتح التطبيق"):
+        break
+    c = find(ns, "اختيار المدينة")
+    if c:
+        tap(c, "choose-city")
+        ns = nodes(dump(f"setup_city_{i}"))
+        print("city:", labels(ns), flush=True)
+        opt = None
+        for n in ns:
+            if n["cls"].endswith("TextView") and n["text"] and len(n["text"]) > 3 and not re.search(r"اختيار|تأكيد|تحديث|لاحق", n["text"]):
+                opt = n
+                break
+        if opt:
+            tap(opt, "city-option")
+    ns = nodes(dump(f"setup_after_city_{i}"))
+    print("after city:", labels(ns), flush=True)
+    m = find(ns, "اختيار طريقة الحساب")
+    if m:
+        tap(m, "choose-method")
+        ns = nodes(dump(f"setup_method_{i}"))
+        print("method:", labels(ns), flush=True)
+        opt = None
+        for n in ns:
+            if n["cls"].endswith("TextView") and n["text"] and len(n["text"]) > 3 and not re.search(r"اختيار|تأكيد|تحديث|لاحق", n["text"]):
+                opt = n
+                break
+        if opt:
+            tap(opt, "method-option")
+        ns = nodes(dump(f"setup_after_method_{i}"))
+    ok = find(ns, "تأكيد وفتح التطبيق")
+    if ok:
+        tap(ok, "confirm-setup")
+        time.sleep(6)
+        ns = nodes(dump(f"setup_done_{i}"))
+        print("setup done:", labels(ns), flush=True)
+
+shot("22_after_setup")
+
+# 4. settings tab -> about
+for attempt in range(3):
+    sh("adb shell input tap 972 2268")   # 5th tab
+    time.sleep(4)
+    ns = nodes(dump(f"settings_{attempt}"))
+    print("settings:", labels(ns), flush=True)
+    about = find(ns, "عن التطبيق")
+    for _ in range(4):
+        if about:
+            break
+        scroll()
+        ns = nodes(dump(f"settings_scroll_{attempt}"))
+        about = find(ns, "عن التطبيق")
+    if about:
+        tap(about, "about")
+        ns = nodes(dump("about"))
+        print("about:", labels(ns), flush=True)
+        shot("23_about")
+        row = find(ns, "التحقق من وجود تحديث")
+        if row:
+            print("RESULT: about row present", flush=True)
+            tap(row, "about-row")
+            time.sleep(4)
+            ns = nodes(dump("about_row_opened"))
+            print("after row:", labels(ns), flush=True)
+            shot("24_about_row_opened")
+            break
         else:
-            print("RESULT: no install button", flush=True)
-    elif find(ns, "أحدث إصدار"):
-        print("RESULT: check=OK but says up to date (version.json not newer?)", flush=True)
-    else:
-        print("RESULT: check=NO-ANSWER", flush=True)
-else:
-    print("RESULT: check button not found", flush=True)
-print("== update flow end", flush=True)
+            print("RESULT: about row NOT found", flush=True)
+            break
+
+# 5. update screen -> download -> install
+ns = nodes(dump("upd0"))
+if not find(ns, "تحديث الآن"):
+    btn = find(ns, "التحقق من وجود تحديث")
+    if btn:
+        tap(btn, "check")
+        time.sleep(12)
+        ns = nodes(dump("upd1"))
+        print("after check:", labels(ns), flush=True)
+        shot("25_after_check")
+inst = find(ns, "تحديث الآن")
+if inst:
+    print("RESULT: update available screen shown", flush=True)
+    tap(inst, "install-now")
+    for i in range(20):
+        time.sleep(8)
+        shot(f"26_download_{i:02d}")
+        ns = nodes(dump(f"dl_{i:02d}"))
+        labs = labels(ns)
+        print(i, labs[:10], flush=True)
+        pkg = find(ns, r"^(Update|تحديث|Install|تثبيت)$")
+        if pkg:
+            tap(pkg, "installer-confirm")
+            time.sleep(25)
+            ns = nodes(dump("after_install"))
+            print("after install:", labels(ns), flush=True)
+            shot("27_after_install")
+            done = find(ns, r"^(Done|تم|Open|فتح)$")
+            if done:
+                tap(done, "close-installer")
+            break
+        if find(ns, "فشل|تعذر"):
+            print("RESULT: download failed", flush=True)
+            break
+print("== flow end", flush=True)
