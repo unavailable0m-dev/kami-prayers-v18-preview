@@ -51,23 +51,42 @@ for i in range(8):
     time.sleep(6); ns=nodes(dump(f"waitdlg{i}"))
 print("after dialog:",[n["text"][:22] for n in ns if n["text"]][:6],flush=True)
 # setup
+def pick_from(ns, candidates, why):
+    for c in candidates:
+        n = exact(ns, c) or find(ns, c)
+        if n:
+            print(f"-- pick {why}: {c}", flush=True)
+            tap(n, why)
+            return True
+    print(f"-- no candidate for {why}: {[x['text'][:24] for x in ns if x['text']][:15]}", flush=True)
+    return False
+
 if find(ns,"خلّينا نضبط المواقيت"):
-    c=find(ns,"اختيار المدينة")
-    if c:
-        tap(c,"city"); ns=settle("city",5)
-        pick=None
-        for n in ns:
-            if n["text"] and len(n["text"])>4 and not re.search(r"اختيار|تأكيد|بحث|إلغاء|مدينتك|طريقة|محفوظ",n["text"]):
-                pick=n; break
-        if pick: tap(pick,"city-option"); ns=settle("city2",6)
+    for attempt in range(3):
+        c=find(ns,"اختيار المدينة")
+        if not c: break
+        tap(c,"city"); ns=settle(f"city{attempt}",6)
+        pick_from(ns, ["Cairo, Egypt","Tanta, Egypt","Makkah, Saudi Arabia","Madinah, Saudi Arabia"], "city")
+        ns=settle(f"city2_{attempt}",6)
+        if find(ns,"اختار المدينة"):
+            cancel=exact(ns,"إلغاء")
+            if cancel: tap(cancel,"cancel-city")
+            ns=settle(f"city3_{attempt}",5)
+        if not find(ns,"لسه مختارتش المدينة"):
+            break
     m=find(ns,"اختيار طريقة الحساب")
-    if m:
-        tap(m,"method"); ns=settle("method",5)
-        pick=None
-        for n in ns:
-            if n["text"] and len(n["text"])>4 and not re.search(r"اختيار|تأكيد|بحث|إلغاء|مدينتك|طريقة|محفوظ",n["text"]):
-                pick=n; break
-        if pick: tap(pick,"method-option"); ns=settle("method2",6)
+    for attempt in range(3):
+        if not m: break
+        tap(m,f"method{attempt}"); ns=settle(f"meth{attempt}",6)
+        pick_from(ns, ["Egyptian General Authority of Survey","Egyptian","Muslim World League","Umm al-Qura","University of Islamic Sciences, Karachi"], "method")
+        ns=settle(f"meth2_{attempt}",6)
+        if find(ns,"اختار طريقة الحساب"):
+            cancel=exact(ns,"إلغاء")
+            if cancel: tap(cancel,"cancel-method")
+            ns=settle(f"meth3_{attempt}",5)
+        if not find(ns,"لسه مختارتش طريقة الحساب"):
+            break
+        m=find(ns,"اختيار طريقة الحساب")
     ok=find(ns,"تأكيد وفتح التطبيق")
     if ok:
         tap(ok,"confirm"); ns=settle("confirmed",25)
