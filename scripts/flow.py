@@ -93,9 +93,17 @@ if find(ns,"خلّينا نضبط المواقيت"):
         print("after confirm:",[n["text"][:22] for n in ns if n["text"]][:8],flush=True)
 shot("22_home")
 # settings
-for i in range(3):
-    if find(ns,"الإعدادات|الاعدادات"): break
-    sh("adb shell input tap 972 2268"); ns=settle(f"tab{i}",10)
+for i in range(4):
+    tab = exact(ns,"الإعدادات") or exact(ns,"الاعدادات")
+    if tab:
+        print("-- tap settings tab", flush=True); tap(tab,"settings-tab"); ns=settle(f"tab{i}",10)
+        if find(ns,"عن التطبيق"): break
+        # already on settings?
+        if not find(ns,"مواقيت الصلاة"):
+            break
+    else:
+        print("-- settings tab label not found:",[n["text"][:16] for n in ns if n["text"]][:12],flush=True)
+        break
 print("settings tab:",[n["text"][:22] for n in ns if n["text"]][:10],flush=True)
 about=find(ns,"^عن التطبيق$")
 for i in range(6):
