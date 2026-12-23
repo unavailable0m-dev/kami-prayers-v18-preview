@@ -18,7 +18,7 @@ jobs:
             "versionName": "1.0.11",
             "url": "http://10.0.2.2:8000/update.apk",
             "size": 23624301,
-            "sha256": "27f85a848c16c28e1cdaff6d27806021e3347472ca23459fba57e75713d1d951",
+            "sha256": "d8bbf9fc6bd4d2edf672014a752c3cf87523e94d6f6e97f2fdffa72fe4d467e1",
             "notes": "delta test",
             "patch": {
               "url": "http://10.0.2.2:8000/patch.bin",
