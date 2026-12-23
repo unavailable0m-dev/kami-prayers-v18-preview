@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -uxo pipefail
+PHASES="${PHASES:-ACD}"
 mkdir -p out
 adb shell getprop ro.build.version.release | tee out/device.txt
 prep_app () {
@@ -26,6 +27,7 @@ XML
   adb logcat -c || true
 }
 
+if [ "$PHASES" != "B" ]; then
 echo "=========== A: notification on its own + delta path ===========" | tee out/phase_a.txt
 prep_app
 adb shell am start -W -n com.kami.prayers/com.example.MainActivity 2>&1 | tee -a out/launch.txt
@@ -36,6 +38,7 @@ python3 scripts/delta_flow4.py A 2>&1 | tee -a out/phase_a.txt
 adb shell dumpsys package com.kami.prayers | grep -m1 versionCode | tee -a out/phase_a.txt
 adb exec-out screencap -p > out/A_final.png
 
+fi
 echo "=========== B: corrupt patch -> explicit full download ===========" | tee out/phase_b.txt
 adb uninstall com.kami.prayers || true
 prep_app
@@ -44,6 +47,7 @@ python3 scripts/delta_flow4.py B 2>&1 | tee -a out/phase_b.txt
 adb shell dumpsys package com.kami.prayers | grep -m1 versionCode | tee -a out/phase_b.txt
 adb exec-out screencap -p > out/B_final.png
 
+if [ "$PHASES" != "B" ]; then
 echo "=========== C: notifications off -> in-app prompt ===========" | tee out/phase_c.txt
 adb uninstall com.kami.prayers || true
 prep_app
@@ -65,3 +69,4 @@ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.x
 adb shell dumpsys notification --noredact 2>/dev/null | grep -c "com.kami.prayers" | tee -a out/D_notifications.txt
 adb exec-out screencap -p > out/D_offline.png
 adb logcat -d 2>&1 | grep -iE "kami|AndroidRuntime|FATAL" | tail -200 > out/logcat.txt || true
+fi
