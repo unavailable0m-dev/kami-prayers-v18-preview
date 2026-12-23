@@ -12,20 +12,20 @@ jobs:
           mkdir -p feed
           cp test/update.apk feed/update.apk
           cp test/patch.bin feed/patch.bin
+          ls -l test
           cat > feed/version.json <<'J'
           {
             "versionCode": 12,
             "versionName": "1.0.11",
             "url": "http://10.0.2.2:8000/update.apk",
             "size": 23517805,
-            "sha256": "d349c085b6a71fcb41eaaca85e4d3f17780d1286be7bd67ae7ea2b414274b8fc",
-            "notes": "delta test",
+            "sha256": "84064a93fac55ab3c7eb5af30c7fce1709ebcb35b06a4e73caa0a917aa90ef9c",
             "patch": {
               "url": "http://10.0.2.2:8000/patch.bin",
-              "size": 75210,
-              "sha256": "ec2c8bc29318bd87dd9053a461cd6d6c9ba3bcaed04ac1361c9a64449e5127ed",
-              "baseSha256": "bfb1a408a5751ab3cae07936bfd2fb28b58f7be2596b914faaa7a842843ac973",
-              "targetSha256": "d349c085b6a71fcb41eaaca85e4d3f17780d1286be7bd67ae7ea2b414274b8fc"
+              "size": 75062,
+              "sha256": "a423ddd940bf2dd94c4cfe6666fd09f48afb1a3de326c7796ce768265fda2cf5",
+              "baseSha256": "3b0396d28e194adfb519cf48c84b6f8da9e153b1bc1ae64268a5e410d6eaf69a",
+              "targetSha256": "84064a93fac55ab3c7eb5af30c7fce1709ebcb35b06a4e73caa0a917aa90ef9c"
             }
           }
           J

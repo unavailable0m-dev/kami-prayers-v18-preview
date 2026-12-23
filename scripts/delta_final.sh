@@ -61,12 +61,28 @@ adb exec-out screencap -p > out/C_prompt.png
 
 echo "=========== D: offline -> silence ===========" | tee out/phase_d.txt
 adb shell cmd connectivity airplane-mode enable || adb shell settings put global airplane_mode_on 1
-sleep 5
+sleep 6
 adb shell am force-stop com.kami.prayers
+adb logcat -c || true
 adb shell am start -W -n com.kami.prayers/com.example.MainActivity 2>&1 | tee -a out/phase_d.txt
-sleep 18
+sleep 20
+python3 scripts/dismiss_anr.py D 2>&1 | tee -a out/phase_d.txt
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml out/ui_D_offline.xml >/dev/null 2>&1
-adb shell dumpsys notification --noredact 2>/dev/null | grep -c "com.kami.prayers" | tee -a out/D_notifications.txt
+adb shell dumpsys notification --noredact 2>/dev/null | grep -E "NotificationRecord.*com.kami.prayers" | tee out/D_notification_records.txt || true
+adb logcat -d 2>&1 | grep -E "KAMI_UPD|ANR in com.kami" | tee out/D_logcat.txt || true
 adb exec-out screencap -p > out/D_offline.png
+
+echo "=========== E: original APK offline (baseline for the ANR) ===========" | tee out/phase_e.txt
+adb uninstall com.kami.prayers || true
+adb install -r -g test/original.apk 2>&1 | tee -a out/phase_e.txt
+adb shell appops set com.kami.prayers REQUEST_INSTALL_PACKAGES allow || true
+adb root || true; sleep 3
+adb shell am force-stop com.kami.prayers
+adb logcat -c || true
+adb shell am start -W -n com.kami.prayers/com.example.MainActivity 2>&1 | tee -a out/phase_e.txt
+sleep 20
+python3 scripts/dismiss_anr.py E 2>&1 | tee -a out/phase_e.txt
+adb logcat -d 2>&1 | grep -E "ANR in com.kami" | tee out/E_logcat.txt || true
+adb exec-out screencap -p > out/E_original_offline.png
 adb logcat -d 2>&1 | grep -iE "kami|AndroidRuntime|FATAL" | tail -200 > out/logcat.txt || true
 fi
