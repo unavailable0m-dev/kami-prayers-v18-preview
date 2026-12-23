@@ -5,6 +5,7 @@
 # Phase B: reinstall the same build, corrupt the patch file, drive it again; the app must fall
 #          back to the full APK and still reach versionCode 12.
 set -uxo pipefail
+PHASES="${PHASES:-AB}"
 mkdir -p out
 
 adb shell getprop ro.build.version.release | tee out/device.txt
@@ -38,12 +39,14 @@ XML
   sleep 12
 }
 
+if [ "$PHASES" = "AB" ] || [ "$PHASES" = "A" ]; then
 echo "================ PHASE A: delta path ================" | tee out/phase_a.txt
 prep_app
 python3 scripts/delta_flow3.py A 2>&1 | tee -a out/phase_a.txt
 adb shell dumpsys package com.kami.prayers | grep -E 'versionCode' | head -2 | tee -a out/phase_a.txt
 adb exec-out screencap -p > out/A_final.png
 adb logcat -d 2>&1 | grep -iE 'kami|AndroidRuntime|FATAL|PackageInstaller' | tail -300 > out/A_logcat.txt || true
+fi
 
 echo "================ PHASE B: corrupted patch -> fallback ================" | tee out/phase_b.txt
 adb uninstall com.kami.prayers || true

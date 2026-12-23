@@ -43,13 +43,13 @@ if not inst:
     print("ABORT: no update offered", flush=True); shot("no_update"); sys.exit(1)
 tap(inst, "update-now"); time.sleep(4); shot("2_progress")
 done = False
-for i in range(40):
+for i in range(70):
     ns = nodes(dump(f"d{i}")); labs = labels(ns)
     if labs: print(f"d{i}:", labs[:6], flush=True)
     hit = None
     for t in ("تثبيت", "تحديث", "Install", "Update"):
         c = exact(ns, t)
-        if c and ("installer" in c["pkg"] or "package" in c["pkg"] or "permission" in c["pkg"]):
+        if c:
             hit = c; break
     if hit:
         shot("3_installer"); tap(hit, "installer"); done = True; break

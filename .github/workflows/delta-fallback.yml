@@ -1,0 +1,61 @@
+name: delta-fallback-test
+on:
+  workflow_dispatch: {}
+jobs:
+  delta-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare local feed
+        run: |
+          mkdir -p feed
+          cp test/update.apk feed/update.apk
+          cp test/patch.bin feed/patch.bin
+          cat > feed/version.json <<'J'
+          {
+            "versionCode": 12,
+            "versionName": "1.0.11",
+            "url": "http://10.0.2.2:8000/update.apk",
+            "size": 23624301,
+            "sha256": "d8bbf9fc6bd4d2edf672014a752c3cf87523e94d6f6e97f2fdffa72fe4d467e1",
+            "notes": "delta test",
+            "patch": {
+              "url": "http://10.0.2.2:8000/patch.bin",
+              "size": 74828,
+              "sha256": "27f85a848c16c28e1cdaff6d27806021e3347472ca23459fba57e75713d1d951",
+              "baseSha256": "c4f3a825ea25fffca559bbcd8668dea74c93673d2339d4d24efe9d64c35bfc2d",
+              "targetSha256": "d8bbf9fc6bd4d2edf672014a752c3cf87523e94d6f6e97f2fdffa72fe4d467e1"
+            }
+          }
+          J
+          ls -l feed
+      - name: Start local feed server
+        run: |
+          cd feed && nohup python3 -m http.server 8000 --bind 0.0.0.0 > /tmp/http.log 2>&1 &
+          sleep 2
+          curl -s http://127.0.0.1:8000/version.json | head -5
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Boot Android 15 and run the delta test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -memory 3072 -cores 4
+          emulator-boot-timeout: 2400
+          script: PHASES=B bash scripts/delta_test.sh
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: delta-test
+          path: out/**
+          if-no-files-found: warn
