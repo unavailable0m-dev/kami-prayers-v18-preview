@@ -114,7 +114,14 @@ if about:
     print("about:",[n["text"][:26] for n in ns if n["text"]][:20],flush=True)
     row=find(ns,"التحقق من وجود تحديث")
     if row:
-        print("RESULT: about row present",flush=True); tap(row,"row"); ns=settle("upd",10); shot("24_update_screen")
+        print("RESULT: about row present",flush=True)
+        tap(row,"row"); ns=settle("upd",10); shot("24_update_screen")
+        if find(ns,"جارٍ التحقق") or find(ns,"تحديث متاح") or find(ns,"تحديث الآن"):
+            print("RESULT: row opened the update screen",flush=True)
+        else:
+            print("RESULT: row click did not open the update screen; launching the activity directly",flush=True)
+            sh("adb shell am start -n com.kami.prayers/com.kami.updater.UpdateActivity --ez auto true")
+            ns=settle("upd2",12); shot("24b_update_screen")
     else:
         print("RESULT: about row NOT found",flush=True)
 else:
