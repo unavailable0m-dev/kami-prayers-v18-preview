@@ -18,14 +18,14 @@ jobs:
             "versionName": "1.0.11",
             "url": "http://10.0.2.2:8000/update.apk",
             "size": 23624301,
-            "sha256": "30c90eb855d3f41e423efb67e18e90b90a0135ccb169561954995352c2fdfc84",
+            "sha256": "2041ca3ce9b89a61c1708a553bf723711a7f002856111cab603bb17135a9e5ae",
             "notes": "delta test",
             "patch": {
               "url": "http://10.0.2.2:8000/patch.bin",
-              "size": 74610,
-              "sha256": "b6958152701f2bb1ce1f783bb100cdb5d4236a1752554e0c2e836e3097a25daf",
-              "baseSha256": "2130bd20a144f6db3effb898e1de8503d3421ecea3d19a0d41e1adc7e2750474",
-              "targetSha256": "30c90eb855d3f41e423efb67e18e90b90a0135ccb169561954995352c2fdfc84"
+              "size": 74653,
+              "sha256": "a5bd5da6345f83324867f2a9d9c0cc52b6f95b5740b904f95cfa108b524524d4",
+              "baseSha256": "0d80040ab42396c0b238a6496e742c5689d62ecb9e2cef6f25e2a2bba04699d6",
+              "targetSha256": "2041ca3ce9b89a61c1708a553bf723711a7f002856111cab603bb17135a9e5ae"
             }
           }
           J
