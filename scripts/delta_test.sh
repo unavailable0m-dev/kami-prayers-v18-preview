@@ -42,6 +42,9 @@ XML
 if [ "$PHASES" = "AB" ] || [ "$PHASES" = "A" ]; then
 echo "================ PHASE A: delta path ================" | tee out/phase_a.txt
 prep_app
+sleep 12
+adb shell dumpsys notification --noredact 2>/dev/null | grep -iE "kami|تحديث" | head -20 | tee out/A_notification.txt || true
+adb exec-out screencap -p > out/A_0_notification.png
 python3 scripts/delta_flow3.py A 2>&1 | tee -a out/phase_a.txt
 adb shell dumpsys package com.kami.prayers | grep -E 'versionCode' | head -2 | tee -a out/phase_a.txt
 adb exec-out screencap -p > out/A_final.png
