@@ -1,0 +1,61 @@
+name: delta-b-only2
+on:
+  workflow_dispatch: {}
+jobs:
+  delta-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare local feed
+        run: |
+          mkdir -p feed
+          cp test/update.apk feed/update.apk
+          cp test/patch.bin feed/patch.bin
+          ls -l test
+          cat > feed/version.json <<'J'
+          {
+            "versionCode": 12,
+            "versionName": "1.0.11",
+            "url": "http://10.0.2.2:8000/update.apk",
+            "size": 23517805,
+            "sha256": "84064a93fac55ab3c7eb5af30c7fce1709ebcb35b06a4e73caa0a917aa90ef9c",
+            "patch": {
+              "url": "http://10.0.2.2:8000/patch.bin",
+              "size": 75062,
+              "sha256": "a423ddd940bf2dd94c4cfe6666fd09f48afb1a3de326c7796ce768265fda2cf5",
+              "baseSha256": "3b0396d28e194adfb519cf48c84b6f8da9e153b1bc1ae64268a5e410d6eaf69a",
+              "targetSha256": "84064a93fac55ab3c7eb5af30c7fce1709ebcb35b06a4e73caa0a917aa90ef9c"
+            }
+          }
+          J
+          ls -l feed
+      - name: Start local feed server
+        run: |
+          cd feed && nohup python3 -m http.server 8000 --bind 0.0.0.0 > /tmp/http.log 2>&1 &
+          sleep 2
+          curl -s http://127.0.0.1:8000/version.json | head -5
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Boot Android 15 and run the delta test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -memory 3072 -cores 4
+          emulator-boot-timeout: 2400
+          script: PHASES=B bash scripts/delta_final.sh
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: delta-test
+          path: out/**
+          if-no-files-found: warn
