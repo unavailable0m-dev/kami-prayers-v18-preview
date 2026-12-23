@@ -40,7 +40,7 @@ XML
 
 echo "================ PHASE A: delta path ================" | tee out/phase_a.txt
 prep_app
-python3 scripts/delta_flow.py A 2>&1 | tee -a out/phase_a.txt
+python3 scripts/delta_flow2.py A 2>&1 | tee -a out/phase_a.txt
 adb shell dumpsys package com.kami.prayers | grep -E 'versionCode' | head -2 | tee -a out/phase_a.txt
 adb exec-out screencap -p > out/A_final.png
 adb logcat -d 2>&1 | grep -iE 'kami|AndroidRuntime|FATAL|PackageInstaller' | tail -300 > out/A_logcat.txt || true
@@ -50,7 +50,7 @@ adb uninstall com.kami.prayers || true
 prep_app
 printf 'XXXX' | dd of=feed/patch.bin bs=1 seek=2000 conv=notrunc 2>&1 | tee -a out/phase_b.txt
 sha256sum feed/patch.bin | tee -a out/phase_b.txt
-python3 scripts/delta_flow.py B 2>&1 | tee -a out/phase_b.txt
+python3 scripts/delta_flow2.py B 2>&1 | tee -a out/phase_b.txt
 adb shell dumpsys package com.kami.prayers | grep -E 'versionCode' | head -2 | tee -a out/phase_b.txt
 adb exec-out screencap -p > out/B_final.png
 adb logcat -d 2>&1 | grep -iE 'kami|AndroidRuntime|FATAL|PackageInstaller' | tail -300 > out/B_logcat.txt || true
