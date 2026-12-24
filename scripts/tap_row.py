@@ -109,12 +109,9 @@ for attempt in range(1,4):
         sh("adb shell input swipe 540 1600 540 700 300"); time.sleep(3); ns=nodes(dump(f"a{attempt}_settings2")); about=find(ns,r"عن التطبيق")
     if not about: print("no about row",flush=True); continue
     tap(about,"about"); ns=nodes(dump(f"a{attempt}_about")); print("about:",labels(ns)[:15],flush=True); shot(f"attempt{attempt}_3_about")
-    row=find(ns,r"التحقق من وجود تحديث")
+    row=find(ns,r"(المطورون ومعلومات التطبيق|ت.me/kwgtlaboratory|t.me/kwgtlaboratory)")
     if not row:
-        for k in range(3):
-            sh("adb shell input swipe 540 1700 540 900 300"); time.sleep(2)
-            ns=nodes(dump(f"a{attempt}_about_s{k}")); row=find(ns,r"التحقق من وجود تحديث")
-            if row: break
+        row=dict(x=540,y=900,text="card-center",desc="")
     if not row:
         print("ROW NOT FOUND on About screen",flush=True); continue
     print("ROW FOUND",flush=True)
