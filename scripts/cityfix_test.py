@@ -79,6 +79,28 @@ sh("adb shell settings put global airplane_mode_on 0")
 sh("adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state false >/dev/null 2>&1")
 ns=launch(); print("A screen:",labels(ns)[:8],flush=True)
 print("A boot log:", sh("adb logcat -d | grep -iE 'kami|cityfix' | tail -25").strip(),flush=True)
+# complete setup through the picker so the app writes its own prefs file
+ns=nodes(dump("A0_setup"))
+c=find(ns,r"اختيار المدينة")
+if c:
+    sh(f"adb shell input tap {c['x']} {c['y']}"); time.sleep(4)
+    ns=nodes(dump("A0_city")); print("A city picker:",labels(ns)[:10],flush=True)
+    pick=find(ns,r"(Cairo|القاهرة)")
+    if pick:
+        sh(f"adb shell input tap {pick['x']} {pick['y']}"); time.sleep(4)
+ns=nodes(dump("A0_after_city")); print("A after city:",labels(ns)[:12],flush=True)
+cm=find(ns,r"اختيار طريقة الحساب")
+if cm:
+    sh(f"adb shell input tap {cm['x']} {cm['y']}"); time.sleep(4)
+    ns=nodes(dump("A0_method"))
+    opt=find(ns,r"(Egyptian|أم القرى)")
+    if opt: sh(f"adb shell input tap {opt['x']} {opt['y']}"); time.sleep(4)
+ns=nodes(dump("A0_before_confirm"))
+conf=find(ns,r"تأكيد وفتح التطبيق")
+if conf:
+    sh(f"adb shell input tap {conf['x']} {conf['y']}"); time.sleep(10)
+print("A prefs dir now:", all_prefs_paths(),flush=True)
+print("A app city:", city(),flush=True)
 set_bad_city(); shot("A1_bad_written")
 sh("adb shell am force-stop com.kami.prayers"); time.sleep(3)
 sh("adb logcat -c")
