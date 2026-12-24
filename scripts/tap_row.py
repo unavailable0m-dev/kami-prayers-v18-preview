@@ -35,6 +35,12 @@ for attempt in range(1,4):
     sh("adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
     time.sleep(9)
     ns=nodes(dump(f"a{attempt}_launch")); print("launch:",labels(ns)[:8],flush=True); shot(f"attempt{attempt}_1_launch")
+    for k in range(5):
+        skip=find(ns,r"(المتابعة بدون الصلاحية|تخطي|ليس الآن|المتابعة|التالي|ابدأ|تم)")
+        if not skip: break
+        print("onboarding tap:",(skip["text"] or skip["desc"])[:40],flush=True)
+        sh(f"adb shell input tap {skip['x']} {skip['y']}"); time.sleep(4)
+        ns=nodes(dump(f"a{attempt}_onb{k}")); print("after onboarding:",labels(ns)[:10],flush=True); shot(f"attempt{attempt}_1b_onb{k}")
     tab=find(ns,r"^(الإعدادات|الاعدادات|Settings)$")
     if not tab:
         time.sleep(4); ns=nodes(dump(f"a{attempt}_launch2")); tab=find(ns,r"^(الإعدادات|الاعدادات|Settings)$")
