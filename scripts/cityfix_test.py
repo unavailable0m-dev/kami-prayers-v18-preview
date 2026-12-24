@@ -99,7 +99,13 @@ def write_prefs(city_label):
     if ctx:
         sh(f"adb shell chcon {ctx[0]} {pp} 2>/dev/null || true")
     print("   selinux now:", sh(f"adb shell ls -Z {pp} 2>&1").strip()[:120],flush=True)
+    de=pp.replace('/data/user/0/','/data/user_de/0/')
+    sh(f"adb shell \"cp {pp} {de}\"")
+    sh(f"adb shell \"chown {uid}:{uid} {de}; chmod 660 {de}\"")
+    if ctx: sh(f"adb shell chcon {ctx[0]} {de} 2>/dev/null || true")
+    print("   de file:", sh(f"adb shell ls -l {de} 2>&1").strip()[:120],flush=True)
 write_prefs(GOOD)
+print("A dirs:", sh("adb shell ls -l /data/user/0/com.kami.prayers/shared_prefs/ /data/user_de/0/com.kami.prayers/shared_prefs/ 2>&1").strip()[:500],flush=True)
 print("A wrote good city:", city(),flush=True)
 sh("adb shell am force-stop com.kami.prayers"); time.sleep(3)
 ns=launch(); time.sleep(4)
