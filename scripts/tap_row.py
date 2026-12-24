@@ -49,6 +49,30 @@ def setup_flow(ns, tag):
     print("after setup:",labels(ns)[:12],flush=True)
     return True
 
+
+def exact_btn(ns, texts):
+    for t in texts:
+        for n in ns:
+            if (n["text"] or "").strip()==t or (n["desc"] or "").strip()==t: return n
+    for n in ns:
+        lab=(n["text"] or n["desc"]).strip()
+        if lab and len(lab)<30 and any(t in lab for t in texts): return n
+    return None
+
+def dismiss(ns, tag):
+    """tap through onboarding / ANR dialogs; returns updated nodes"""
+    for k in range(6):
+        anr=exact_btn(ns,["Wait","انتظار","Close app"])
+        if anr:
+            print("ANR dialog:",(anr["text"] or anr["desc"])[:20],flush=True)
+            sh(f"adb shell input tap {anr['x']} {anr['y']}"); time.sleep(3); ns=nodes(dump(tag+f"_anr{k}")); continue
+        b=exact_btn(ns,["المتابعة بدون الصلاحية","تخطي","ليس الآن","التالي","تم"])
+        if not b: break
+        print("onboarding button:",(b["text"] or b["desc"])[:30],flush=True)
+        sh(f"adb shell input tap {b['x']} {b['y']}"); time.sleep(4)
+        ns=nodes(dump(tag+f"_dis{k}")); shot(tag+f"_dis{k}")
+    return ns
+
 ok=False
 for attempt in range(1,4):
     print(f"=== attempt {attempt}",flush=True)
@@ -57,13 +81,10 @@ for attempt in range(1,4):
     sh("adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
     time.sleep(9)
     ns=nodes(dump(f"a{attempt}_launch")); print("launch:",labels(ns)[:8],flush=True); shot(f"attempt{attempt}_1_launch")
-    for k in range(5):
-        skip=find(ns,r"(المتابعة بدون الصلاحية|تخطي|ليس الآن|المتابعة|التالي|ابدأ|تم)")
-        if not skip: break
-        print("onboarding tap:",(skip["text"] or skip["desc"])[:40],flush=True)
-        sh(f"adb shell input tap {skip['x']} {skip['y']}"); time.sleep(4)
-        ns=nodes(dump(f"a{attempt}_onb{k}")); print("after onboarding:",labels(ns)[:10],flush=True); shot(f"attempt{attempt}_1b_onb{k}")
+    ns=dismiss(ns,f"a{attempt}_launch")
+    print("after onboarding:",labels(ns)[:10],flush=True)
     setup_flow(ns, f"a{attempt}")
+    ns=dismiss(nodes(dump(f"a{attempt}_post_setup0")), f"a{attempt}_post")
     ns=nodes(dump(f"a{attempt}_post_setup"))
     tab=find(ns,r"^(الإعدادات|الاعدادات|Settings)$")
     if not tab:
