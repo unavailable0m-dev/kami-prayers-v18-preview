@@ -109,7 +109,7 @@ for attempt in range(1,4):
         sh("adb shell input swipe 540 1600 540 700 300"); time.sleep(3); ns=nodes(dump(f"a{attempt}_settings2")); about=find(ns,r"عن التطبيق")
     if not about: print("no about row",flush=True); continue
     tap(about,"about"); ns=nodes(dump(f"a{attempt}_about")); print("about:",labels(ns)[:15],flush=True); shot(f"attempt{attempt}_3_about")
-    row=find(ns,r"(المطورون ومعلومات التطبيق|ت.me/kwgtlaboratory|t.me/kwgtlaboratory)")
+    row=dict(x=540,y=900,text="card-center",desc="")
     if not row:
         row=dict(x=540,y=900,text="card-center",desc="")
     if not row:
@@ -117,7 +117,7 @@ for attempt in range(1,4):
     print("ROW FOUND",flush=True)
     tap(row,"update-row"); time.sleep(6); shot(f"attempt{attempt}_4_after_tap")
     r=resumed(); print("resumed:",r,flush=True)
-    log=sh("adb logcat -d -s KAMI_UPD:* ActivityTaskManager:I | tail -20"); print(log,flush=True)
+    log=sh("adb logcat -d | tail -120"); print(log,flush=True)
     open(f"{OUT}/attempt{attempt}_resumed.txt","w").write(r+"\n\n"+log)
     if "UpdateActivity" in r:
         ok=True; shot("SUCCESS_update_screen"); break
