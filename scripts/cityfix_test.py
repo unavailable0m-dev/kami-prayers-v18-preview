@@ -79,35 +79,27 @@ sh("adb shell settings put global airplane_mode_on 0")
 sh("adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state false >/dev/null 2>&1")
 ns=launch(); print("A screen:",labels(ns)[:8],flush=True)
 print("A boot log:", sh("adb logcat -d | grep -iE 'kami|cityfix' | tail -25").strip(),flush=True)
-# complete setup through the picker so the app writes its own prefs file
-ns=dismiss(nodes(dump("A0_setup")),"A0a")
-for _ in range(3):
-    if find(ns,r"اختيار المدينة"): break
-    time.sleep(5); ns=dismiss(nodes(dump("A0_retry")),"A0b")
-c=find(ns,r"اختيار المدينة")
-if c:
-    sh(f"adb shell input tap {c['x']} {c['y']}"); time.sleep(4)
-    ns=nodes(dump("A0_city")); print("A city picker:",labels(ns)[:10],flush=True)
-    pick=find(ns,r"(Cairo|القاهرة)")
-    if pick:
-        sh(f"adb shell input tap {pick['x']} {pick['y']}"); time.sleep(4)
-ns=nodes(dump("A0_after_city")); print("A after city:",labels(ns)[:12],flush=True)
-cm=find(ns,r"اختيار طريقة الحساب")
-if cm:
-    sh(f"adb shell input tap {cm['x']} {cm['y']}"); time.sleep(4)
-    ns=nodes(dump("A0_method"))
-    opt=find(ns,r"(Egyptian|أم القرى)")
-    if opt: sh(f"adb shell input tap {opt['x']} {opt['y']}"); time.sleep(4)
-ns=nodes(dump("A0_before_confirm"))
-conf=find(ns,r"تأكيد وفتح التطبيق")
-if conf:
-    sh(f"adb shell input tap {conf['x']} {conf['y']}"); time.sleep(10)
-print("A prefs dir now:", all_prefs_paths(),flush=True)
+# write a complete, valid prefs file the app will load (setup confirmed, city Cairo)
 pp='/data/user/0/com.kami.prayers/shared_prefs/prayer_times_prefs.xml'
-print("A prayer prefs exists:", sh(f"adb shell ls -l {pp} 2>&1").strip()[:160],flush=True)
-print("A prayer prefs city:", city(),flush=True)
-print("A app city:", city(),flush=True)
-set_bad_city(); shot("A1_bad_written")
+GOOD="Cairo, Egypt"
+uid=sh("adb shell dumpsys package com.kami.prayers | grep -m1 userId= | sed 's/.*userId=\\([0-9]*\\).*/\\1/'").strip()
+def write_prefs(city_label):
+    xml=("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"
+         "    <boolean name=\"prayer_setup_confirmed_v1\" value=\"true\" />\n"
+         "    <string name=\"key_city_name\">"+city_label+"</string>\n"
+         "    <string name=\"key_calc_method\">EGYPTIAN</string>\n</map>\n")
+    open('/tmp/prefs_w.xml','w',encoding='utf-8').write(xml)
+    sh("adb push /tmp/prefs_w.xml /sdcard/prefs_w.xml >/dev/null 2>&1")
+    sh("adb shell \"mkdir -p /data/user/0/com.kami.prayers/shared_prefs\"")
+    sh(f"adb shell \"cp /sdcard/prefs_w.xml {pp}\"")
+    sh(f"adb shell \"chown {uid}:{uid} {pp}; chmod 660 {pp}; restorecon {pp}\"")
+write_prefs(GOOD)
+print("A wrote good city:", city(),flush=True)
+sh("adb shell am force-stop com.kami.prayers"); time.sleep(3)
+ns=launch(); time.sleep(4)
+print("A app city with good prefs:", city(),flush=True)
+print("A labels:",labels(ns)[:10],flush=True); shot("A0_good")
+write_prefs(BAD); print("A wrote bad:", city(),flush=True); shot("A1_bad_written")
 sh("adb shell am force-stop com.kami.prayers"); time.sleep(3)
 sh("adb logcat -c")
 ns=launch(); time.sleep(4)
@@ -122,7 +114,7 @@ sh("adb shell settings put global airplane_mode_on 1")
 sh("adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true >/dev/null 2>&1")
 time.sleep(3)
 print("B airplane:", sh("adb shell settings get global airplane_mode_on").strip(),flush=True)
-set_bad_city()
+write_prefs(BAD); print("B wrote bad:", city(),flush=True)
 sh("adb shell am force-stop com.kami.prayers"); time.sleep(3)
 sh("adb logcat -c")
 ns=launch(); time.sleep(4)
