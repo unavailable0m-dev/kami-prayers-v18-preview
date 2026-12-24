@@ -34,8 +34,8 @@ def dismiss(ns,tag):
         ns=nodes(dump(tag+f"_d{k}"))
     return ns
 def all_prefs_paths():
-    out=sh("adb shell find /data -name 'prayer_times_prefs.xml' 2>/dev/null").strip()
-    return [p for p in out.splitlines() if p.strip().startswith('/data')]
+    out=sh("adb shell ls -1 /data/user/0/com.kami.prayers/shared_prefs/ 2>/dev/null").strip()
+    return [ '/data/user/0/com.kami.prayers/shared_prefs/'+x for x in out.splitlines() if x.strip().endswith('.xml') ]
 def read_prefs():
     return sh(f"adb shell cat {PREFS} 2>&1")
 def city():
