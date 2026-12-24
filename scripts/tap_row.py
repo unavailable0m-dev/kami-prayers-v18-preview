@@ -28,6 +28,28 @@ def resumed():
     return o.strip()
 
 
+def exact_btn(ns, texts):
+    for t in texts:
+        for n in ns:
+            if (n["text"] or "").strip()==t or (n["desc"] or "").strip()==t: return n
+    for n in ns:
+        lab=(n["text"] or n["desc"]).strip()
+        if lab and len(lab)<30 and any(t in lab for t in texts): return n
+    return None
+
+def dismiss(ns, tag):
+    for k in range(6):
+        anr=exact_btn(ns,["Wait","انتظار","Close app"])
+        if anr:
+            print("ANR dialog:",(anr["text"] or anr["desc"])[:20],flush=True)
+            sh(f"adb shell input tap {anr['x']} {anr['y']}"); time.sleep(3); ns=nodes(dump(tag+f"_anr{k}")); continue
+        b=exact_btn(ns,["المتابعة بدون الصلاحية","تخطي","ليس الآن","التالي","تم"])
+        if not b: break
+        print("onboarding button:",(b["text"] or b["desc"])[:30],flush=True)
+        sh(f"adb shell input tap {b['x']} {b['y']}"); time.sleep(4)
+        ns=nodes(dump(tag+f"_dis{k}")); shot(tag+f"_dis{k}")
+    return ns
+
 def setup_flow(ns, tag):
     if not find(ns, r"خلّينا نضبط المواقيت"): return False
     print("setup screen: completing",flush=True)
