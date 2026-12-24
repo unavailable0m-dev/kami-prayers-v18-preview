@@ -27,6 +27,28 @@ def resumed():
     o=sh("adb shell dumpsys activity activities | grep -m3 -E 'mResumedActivity|topResumedActivity'")
     return o.strip()
 
+
+def setup_flow(ns, tag):
+    if not find(ns, r"خلّينا نضبط المواقيت"): return False
+    print("setup screen: completing",flush=True)
+    loc=find(ns, r"^استخدم موقعي$")
+    if loc: tap(loc,"use-my-location"); ns=nodes(dump(tag+"_s1")); shot(tag+"_setup1")
+    cm=find(ns, r"اختيار طريقة الحساب")
+    if cm: tap(cm,"calc-picker"); ns=nodes(dump(tag+"_s2")); shot(tag+"_setup2")
+    print("picker labels:",labels(ns)[:14],flush=True)
+    opt=find(ns, r"(الهيئة المصرية|رابطة العالم|أم القرى|Egyptian|University of Islamic|Muslim World League|كراتشي)")
+    if not opt:
+        cands=[n for n in ns if (n["text"] or "").strip() and n["y"]>700 and "اختيار" not in (n["text"] or "")]
+        opt=cands[0] if cands else None
+    if opt: tap(opt,"calc-option")
+    ns=nodes(dump(tag+"_s3")); shot(tag+"_setup3")
+    print("after picker:",labels(ns)[:14],flush=True)
+    ok=find(ns, r"تأكيد وفتح التطبيق")
+    if ok: tap(ok,"confirm-setup"); time.sleep(7)
+    ns=nodes(dump(tag+"_s4")); shot(tag+"_setup4")
+    print("after setup:",labels(ns)[:12],flush=True)
+    return True
+
 ok=False
 for attempt in range(1,4):
     print(f"=== attempt {attempt}",flush=True)
@@ -41,6 +63,8 @@ for attempt in range(1,4):
         print("onboarding tap:",(skip["text"] or skip["desc"])[:40],flush=True)
         sh(f"adb shell input tap {skip['x']} {skip['y']}"); time.sleep(4)
         ns=nodes(dump(f"a{attempt}_onb{k}")); print("after onboarding:",labels(ns)[:10],flush=True); shot(f"attempt{attempt}_1b_onb{k}")
+    setup_flow(ns, f"a{attempt}")
+    ns=nodes(dump(f"a{attempt}_post_setup"))
     tab=find(ns,r"^(الإعدادات|الاعدادات|Settings)$")
     if not tab:
         time.sleep(4); ns=nodes(dump(f"a{attempt}_launch2")); tab=find(ns,r"^(الإعدادات|الاعدادات|Settings)$")
