@@ -24,14 +24,18 @@ def shot(n): sh(f"adb exec-out screencap -p > {OUT}/{n}.png")
 print(sh("adb shell dumpsys package com.kami.prayers | grep -m1 versionName"),flush=True)
 sh("adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
 time.sleep(10)
-print("shortcuts registered:", sh("adb shell cmd shortcut get-shortcuts --user 0 2>&1").strip()[:600],flush=True)
+print("shortcuts registered:", sh("adb shell cmd shortcut get-shortcuts --user 0 com.kami.prayers 2>&1").strip()[:800],flush=True)
 shot("1_after_launch")
 sh("adb shell input keyevent KEYCODE_HOME"); time.sleep(4)
 ns=nodes(dump("2_home")); print("home:",labels(ns)[:12],flush=True); shot("2_home")
 icon=find(ns,r"Kami")
 if not icon:
-    sh("adb shell input swipe 540 2000 540 600 300"); time.sleep(3)
-    ns=nodes(dump("3_drawer")); print("drawer:",labels(ns)[:14],flush=True); shot("3_drawer")
+    sh("adb shell input keyevent 284"); time.sleep(4)
+    ns=nodes(dump("3_apps")); print("all-apps:",labels(ns)[:16],flush=True); shot("3_apps")
+    icon=find(ns,r"Kami")
+if not icon:
+    sh("adb shell input swipe 540 2200 540 700 250"); time.sleep(3)
+    ns=nodes(dump("3_drawer")); print("drawer:",labels(ns)[:16],flush=True); shot("3_drawer")
     icon=find(ns,r"Kami")
 ok=False
 if icon:
