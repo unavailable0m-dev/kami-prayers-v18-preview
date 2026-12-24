@@ -109,7 +109,7 @@ for attempt in range(1,4):
         sh("adb shell input swipe 540 1600 540 700 300"); time.sleep(3); ns=nodes(dump(f"a{attempt}_settings2")); about=find(ns,r"عن التطبيق")
     if not about: print("no about row",flush=True); continue
     tap(about,"about"); ns=nodes(dump(f"a{attempt}_about")); print("about:",labels(ns)[:15],flush=True); shot(f"attempt{attempt}_3_about")
-    row=dict(x=540,y=900,text="card-center",desc="")
+    row=find(ns,r"التحقق من وجود تحديث")
     if not row:
         row=dict(x=540,y=900,text="card-center",desc="")
     if not row:
