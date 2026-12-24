@@ -40,8 +40,11 @@ if not icon:
 ok=False
 if icon:
     print("icon at",icon["x"],icon["y"],flush=True)
-    sh(f"adb shell input motionevent DOWN {icon['x']} {icon['y']-40}"); time.sleep(1.6)
-    sh(f"adb shell input motionevent UP {icon['x']} {icon['y']-40}"); time.sleep(3)
+    sh(f"adb shell input swipe {icon['x']} {icon['y']} {icon['x']} {icon['y']} 2000"); time.sleep(4)
+    ns=nodes(dump("4a_lp"))
+    if not find(ns,r"(التحقق من وجود تحديث|تحديث)"):
+        sh(f"adb shell input swipe {icon['x']} {icon['y']-45} {icon['x']} {icon['y']-45} 2500"); time.sleep(4)
+        ns=nodes(dump("4b_lp"))
     ns=nodes(dump("4_longpress")); print("long-press menu:",labels(ns)[:16],flush=True); shot("4_longpress")
     sc=find(ns,r"(التحقق من وجود تحديث|تحديث)")
     if sc:
