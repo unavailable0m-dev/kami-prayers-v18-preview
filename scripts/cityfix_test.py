@@ -33,6 +33,9 @@ def dismiss(ns,tag):
         sh(f"adb shell input tap {b['x']} {b['y']}"); time.sleep(3)
         ns=nodes(dump(tag+f"_d{k}"))
     return ns
+def all_prefs_paths():
+    out=sh("adb shell find /data -name 'prayer_times_prefs.xml' 2>/dev/null").strip()
+    return [p for p in out.splitlines() if p.strip().startswith('/data')]
 def read_prefs():
     return sh(f"adb shell cat {PREFS} 2>&1")
 def city():
@@ -64,6 +67,9 @@ sh("adb root"); time.sleep(3); sh("adb wait-for-device"); time.sleep(5)
 print("shell id:", sh("adb shell id").strip(),flush=True)
 print("prefs dir:", sh("adb shell ls -l /data/user/0/com.kami.prayers/shared_prefs/ 2>&1").strip()[:300],flush=True)
 print("providers:", sh("adb shell dumpsys package com.kami.prayers | grep -iE 'Provider|cityfix' | head -12").strip()[:600],flush=True)
+paths=all_prefs_paths()
+print("prefs files:", paths,flush=True)
+for pp in paths: print("  ", pp, "->", sh(f"adb shell grep -h key_city_name {pp} 2>/dev/null").strip()[:120],flush=True)
 print("prefs readable:", 'map' in read_prefs(),flush=True)
 sh("adb logcat -c")
 
