@@ -92,7 +92,13 @@ def write_prefs(city_label):
     sh("adb push /tmp/prefs_w.xml /sdcard/prefs_w.xml >/dev/null 2>&1")
     sh("adb shell \"mkdir -p /data/user/0/com.kami.prayers/shared_prefs\"")
     sh(f"adb shell \"cp /sdcard/prefs_w.xml {pp}\"")
-    sh(f"adb shell \"chown {uid}:{uid} {pp}; chmod 660 {pp}; restorecon {pp}\"")
+    sh(f"adb shell \"chown {uid}:{uid} {pp}; chmod 660 {pp}\"")
+    # copy the SELinux label of a file the app itself created in the same dir
+    ref="/data/user/0/com.kami.prayers/shared_prefs/kami_widget_glass.xml"
+    ctx=sh(f"adb shell ls -Z {ref} 2>/dev/null").split()
+    if ctx:
+        sh(f"adb shell chcon {ctx[0]} {pp} 2>/dev/null || true")
+    print("   selinux now:", sh(f"adb shell ls -Z {pp} 2>&1").strip()[:120],flush=True)
 write_prefs(GOOD)
 print("A wrote good city:", city(),flush=True)
 sh("adb shell am force-stop com.kami.prayers"); time.sleep(3)
