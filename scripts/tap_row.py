@@ -32,46 +32,37 @@ def setup_flow(ns, tag):
     if not find(ns, r"خلّينا نضبط المواقيت"): return False
     print("setup screen: completing",flush=True)
     loc=find(ns, r"^استخدم موقعي$")
-    if loc: tap(loc,"use-my-location"); ns=nodes(dump(tag+"_s1")); shot(tag+"_setup1")
+    if loc:
+        sh("adb emu geo fix 31.0019 30.7885"); time.sleep(2)
+        tap(loc,"use-my-location"); ns=nodes(dump(tag+"_s1")); shot(tag+"_setup1")
+    if find(ns, r"لسه مختارتش المدينة"):
+        c=find(ns, r"اختيار المدينة")
+        if c:
+            tap(c,"city-picker"); ns=nodes(dump(tag+"_c1")); shot(tag+"_city1")
+            print("city labels:",labels(ns)[:16],flush=True)
+            pick=find(ns, r"(Tanta|طنطا|Cairo|القاهرة|Alexandria|الإسكندرية)")
+            if not pick:
+                cands=[n for n in ns if (n["text"] or "").strip() and len(n["text"])>2 and n["y"]>380]
+                pick=cands[0] if cands else None
+            if pick:
+                tap(pick,"city-option"); ns=nodes(dump(tag+"_c2")); shot(tag+"_city2")
+                print("after city:",labels(ns)[:14],flush=True)
+            if find(ns, r"^(تأكيد|موافق|تم)$"):
+                tap(find(ns, r"^(تأكيد|موافق|تم)$"),"city-confirm"); ns=nodes(dump(tag+"_c3"))
     cm=find(ns, r"اختيار طريقة الحساب")
-    if cm: tap(cm,"calc-picker"); ns=nodes(dump(tag+"_s2")); shot(tag+"_setup2")
-    print("picker labels:",labels(ns)[:14],flush=True)
-    opt=find(ns, r"(الهيئة المصرية|رابطة العالم|أم القرى|Egyptian|University of Islamic|Muslim World League|كراتشي)")
-    if not opt:
-        cands=[n for n in ns if (n["text"] or "").strip() and n["y"]>700 and "اختيار" not in (n["text"] or "")]
-        opt=cands[0] if cands else None
-    if opt: tap(opt,"calc-option")
-    ns=nodes(dump(tag+"_s3")); shot(tag+"_setup3")
-    print("after picker:",labels(ns)[:14],flush=True)
+    if cm and find(ns, r"لسه مختارتش طريقة الحساب"):
+        tap(cm,"calc-picker"); ns=nodes(dump(tag+"_s2")); shot(tag+"_setup2")
+        print("picker labels:",labels(ns)[:14],flush=True)
+        opt=find(ns, r"(Egyptian General Authority|Egyptian|الهيئة المصرية)")
+        if not opt: opt=find(ns, r"(أم القرى|Muslim World League)")
+        if opt: tap(opt,"calc-option")
+        ns=nodes(dump(tag+"_s3")); shot(tag+"_setup3")
+        print("after picker:",labels(ns)[:14],flush=True)
     ok=find(ns, r"تأكيد وفتح التطبيق")
-    if ok: tap(ok,"confirm-setup"); time.sleep(7)
+    if ok: tap(ok,"confirm-setup"); time.sleep(8)
     ns=nodes(dump(tag+"_s4")); shot(tag+"_setup4")
     print("after setup:",labels(ns)[:12],flush=True)
     return True
-
-
-def exact_btn(ns, texts):
-    for t in texts:
-        for n in ns:
-            if (n["text"] or "").strip()==t or (n["desc"] or "").strip()==t: return n
-    for n in ns:
-        lab=(n["text"] or n["desc"]).strip()
-        if lab and len(lab)<30 and any(t in lab for t in texts): return n
-    return None
-
-def dismiss(ns, tag):
-    """tap through onboarding / ANR dialogs; returns updated nodes"""
-    for k in range(6):
-        anr=exact_btn(ns,["Wait","انتظار","Close app"])
-        if anr:
-            print("ANR dialog:",(anr["text"] or anr["desc"])[:20],flush=True)
-            sh(f"adb shell input tap {anr['x']} {anr['y']}"); time.sleep(3); ns=nodes(dump(tag+f"_anr{k}")); continue
-        b=exact_btn(ns,["المتابعة بدون الصلاحية","تخطي","ليس الآن","التالي","تم"])
-        if not b: break
-        print("onboarding button:",(b["text"] or b["desc"])[:30],flush=True)
-        sh(f"adb shell input tap {b['x']} {b['y']}"); time.sleep(4)
-        ns=nodes(dump(tag+f"_dis{k}")); shot(tag+f"_dis{k}")
-    return ns
 
 ok=False
 for attempt in range(1,4):
