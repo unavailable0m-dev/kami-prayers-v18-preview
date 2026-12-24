@@ -1,6 +1,6 @@
 import re, subprocess, time, os, sys
 OUT="out"; os.makedirs(OUT, exist_ok=True)
-PREFS="/data/data/com.kami.prayers/shared_prefs/prayer_times_prefs.xml"
+PREFS="/data/user/0/com.kami.prayers/shared_prefs/prayer_times_prefs.xml"
 BAD="31.03\u00b0, 31.18\u00b0"
 def sh(c): return subprocess.run(c, shell=True, text=True, capture_output=True).stdout
 def dump(tag):
@@ -41,7 +41,10 @@ def city():
 def set_bad_city():
     """write the app's own coordinate fallback string into the prefs file, preserving owner/selinux"""
     uid=sh("adb shell dumpsys package com.kami.prayers | grep -m1 userId= | sed 's/.*userId=\\([0-9]*\\).*/\\1/'").strip()
+    sh("adb shell \"mkdir -p /data/user/0/com.kami.prayers/shared_prefs\"")
     cur=read_prefs()
+    if '</map>' not in cur:
+        cur="<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <boolean name=\"prayer_setup_confirmed_v1\" value=\"true\" />\n    <string name=\"key_calc_method\">EGYPTIAN</string>\n</map>\n"
     if 'key_city_name' in cur:
         new=re.sub(r'name="key_city_name">[^<]*<', 'name="key_city_name">'+BAD+'<', cur)
     else:
@@ -59,7 +62,7 @@ def launch():
 print("version:", sh("adb shell dumpsys package com.kami.prayers | grep -m1 versionName").strip(),flush=True)
 sh("adb root"); time.sleep(3); sh("adb wait-for-device"); time.sleep(5)
 print("shell id:", sh("adb shell id").strip(),flush=True)
-print("prefs dir:", sh("adb shell ls -l /data/data/com.kami.prayers/shared_prefs/ 2>&1").strip()[:300],flush=True)
+print("prefs dir:", sh("adb shell ls -l /data/user/0/com.kami.prayers/shared_prefs/ 2>&1").strip()[:300],flush=True)
 print("prefs readable:", 'map' in read_prefs(),flush=True)
 sh("adb logcat -c")
 
