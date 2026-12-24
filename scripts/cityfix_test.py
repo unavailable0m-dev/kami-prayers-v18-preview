@@ -57,7 +57,9 @@ def launch():
     return dismiss(nodes(dump("launch")),"l")
 
 print("version:", sh("adb shell dumpsys package com.kami.prayers | grep -m1 versionName").strip(),flush=True)
-sh("adb root"); time.sleep(5)
+sh("adb root"); time.sleep(3); sh("adb wait-for-device"); time.sleep(5)
+print("shell id:", sh("adb shell id").strip(),flush=True)
+print("prefs dir:", sh("adb shell ls -l /data/data/com.kami.prayers/shared_prefs/ 2>&1").strip()[:300],flush=True)
 print("prefs readable:", 'map' in read_prefs(),flush=True)
 sh("adb logcat -c")
 
