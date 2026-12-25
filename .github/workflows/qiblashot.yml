@@ -23,8 +23,10 @@ jobs:
           emulator-options: -no-window -no-snapshot -no-snapshot-save -wipe-data -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -memory 4096 -cores 6
           emulator-boot-timeout: 2400
           script: |
-            adb install -r -g test/app3.apk
-            python3 scripts/qibla_shot.py
+            mkdir -p out
+            adb install -r -g test/app3.apk 2>&1 | tee out/install.txt
+            echo "install rc=$?" >> out/install.txt
+            python3 scripts/qibla_shot.py 2>&1 | tee -a out/install.txt
       - name: Upload
         if: always()
         uses: actions/upload-artifact@v4
