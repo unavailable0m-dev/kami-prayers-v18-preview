@@ -87,9 +87,14 @@ sh(f"adb shell input tap {btn[0]} {btn[1]}")
 time.sleep(0.3); shot("qibla_opening")
 time.sleep(1.4); t=dismiss("o1"); print("open texts:", t[:8], flush=True); shot("qibla_open")
 time.sleep(1.2)
-sh("adb shell input keyevent 4")
+# close with the same button (toggle); fall back to system back if it is still open
+sh(f"adb shell input tap {btn[0]} {btn[1]}")
 time.sleep(0.3); shot("qibla_closing")
 time.sleep(1.6); dismiss("c1"); shot("qibla_closed")
+still = "بوصلة القبلة" in texts(dump("c2"))
+print("panel still open after toggle:", still, flush=True)
+if still:
+    sh("adb shell input keyevent 4"); time.sleep(1.8); shot("qibla_closed")
 time.sleep(2)
 try: rec.terminate()
 except Exception: pass
