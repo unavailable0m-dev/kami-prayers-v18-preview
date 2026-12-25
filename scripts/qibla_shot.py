@@ -115,21 +115,12 @@ if cal:
     shot("calendar_open")
     sh("adb shell input keyevent 4"); time.sleep(6)
     print("back on the prayer screen:", any(("الفجر" in t) for t in texts(dump("cal1"))), flush=True)
-# --- rehearsal: open once to learn where the panel's close control sits, then close again
-opened=False
-for attempt in range(4):
-    sh(f"adb shell input tap {btn[0]} {btn[1]}"); time.sleep(2.2)
-    t=dismiss("r%d"%attempt)
-    if any("بوصلة القبلة" in s for s in t): opened=True; print("rehearsal opened on attempt",attempt,flush=True); break
-    print("rehearsal attempt",attempt,"no panel;",t[:5],flush=True)
-close=find_desc(dump("rclose"),("إغلاق","Close"))
+# --- rehearsal: one open, then close with the X, so the recorded pass starts closed
+sh(f"adb shell input tap {btn[0]} {btn[1]}"); time.sleep(7)
+close=(110,275)
 print("close control at", close, flush=True)
-if opened:
-    cx,cy = close if close else btn
-    sh(f"adb shell input tap {cx} {cy}"); time.sleep(2.5)
-    if "بوصلة القبلة" in texts(dump("rclosed")):
-        sh("adb shell input keyevent 4"); time.sleep(2.5)
-    print("back to closed state:", "بوصلة القبلة" not in texts(dump("rstate")), flush=True)
+sh(f"adb shell input tap {close[0]} {close[1]}"); time.sleep(7)
+print("rehearsal done", flush=True)
 # --- recorded pass: open, hold, close. No UI dumps while recording (they stall the emulator),
 # fixed waits long enough for this emulator's tap-to-render latency.
 sh("adb shell rm -f /sdcard/qibla.mp4")
