@@ -66,7 +66,8 @@ sh("adb shell am force-stop com.kami.prayers"); time.sleep(3)
 write_prefs("Cairo, Egypt")
 sh("adb shell am force-stop com.kami.prayers"); time.sleep(2); sh("adb logcat -c")
 def launch():
-    sh("adb shell am start -n com.kami.prayers/com.example.MainActivity >/dev/null 2>&1")
+    out=sh("adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1 2>&1 | tail -2")
+    print("launch:",out.strip()[:120],flush=True)
 def ensure_card(tag):
     for attempt in range(3):
         launch(); time.sleep(10)
