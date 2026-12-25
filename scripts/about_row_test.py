@@ -26,8 +26,21 @@ def dismiss(x):
     return False
 def cur():
     return sh("adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'").strip()
+DIR="/data/user/0/com.kami.prayers/shared_prefs"; PP=DIR+"/prayer_times_prefs.xml"
+def write_prefs(cityval):
+    xml=("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"
+         "    <boolean name=\"prayer_setup_confirmed_v1\" value=\"true\" />\n"
+         "    <int name=\"key_calc_method\" value=\"1\" />\n"
+         "    <string name=\"key_city_name\">"+cityval+"</string>\n</map>\n")
+    open('/tmp/pw.xml','w',encoding='utf-8').write(xml)
+    sh("adb push /tmp/pw.xml /sdcard/pw.xml >/dev/null 2>&1")
+    sh(f"adb shell mkdir -p {DIR}"); sh(f"adb shell \"cp /sdcard/pw.xml {PP}\"")
+    sh(f"adb shell chown $(adb shell stat -c '%u:%g' /data/user/0/com.kami.prayers 2>/dev/null) {PP}")
+    sh(f"adb shell chmod 660 {PP}")
 sh("adb root"); time.sleep(3); sh("adb wait-for-device"); time.sleep(6)
 sh("adb shell settings put global airplane_mode_on 0"); time.sleep(1)
+sh("adb shell am force-stop com.kami.prayers"); time.sleep(3)
+write_prefs("Cairo, Egypt")
 sh("adb shell am force-stop com.kami.prayers"); time.sleep(2); sh("adb logcat -c")
 sh("adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
 # get to the settings screen
@@ -37,9 +50,16 @@ for i in range(8):
     t=[n[0] for n in nodes(x) if n[0]]
     print("main",i,t[:8],flush=True)
     if any(("الفجر" in s) or ("الظهر" in s) for s in t): break
-tap_label(x,"الإعدادات"); time.sleep(6)
+for _ in range(3):
+    if tap_label(x,"الإعدادات"): break
+    time.sleep(4); x=dump("nav")
+time.sleep(7)
 x=dump("settings"); print("settings:",[n[0] for n in nodes(x) if n[0]][:10],flush=True)
-dismiss(x); tap_label(x,"عن التطبيق",True); time.sleep(6)
+dismiss(x)
+for _ in range(3):
+    if tap_label(x,"عن التطبيق",True): break
+    time.sleep(4); x=dump("nav2"); dismiss(x)
+time.sleep(7)
 x=dump("about"); about=[n for n in nodes(x) if n[0]]
 print("about:",[n[0] for n in about][:12],flush=True)
 row=[n for n in about if "التحقق من وجود تحديث" in n[0]]
@@ -58,9 +78,9 @@ sh("adb exec-out screencap -p > out/after_row_tap.png")
 hit1 = "UpdateActivity" in top
 # back to the app, go to the prayer screen, tap the same coordinates
 sh("adb shell input keyevent 4"); time.sleep(3)
-sh("adb shell am force-stop com.kami.prayers"); time.sleep(2)
+sh("adb shell am force-stop com.kami.prayers"); time.sleep(3)
 sh("adb logcat -c")
-sh("adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1"); time.sleep(12)
+sh("adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1"); time.sleep(15)
 x=dump("prayer"); print("prayer:",[n[0] for n in nodes(x) if n[0]][:6],flush=True)
 dismiss(x)
 sh(f"adb shell input tap {cx} {cy}"); time.sleep(6)
