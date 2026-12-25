@@ -33,6 +33,14 @@ for attempt in range(3):
             for m in re.finditer(r'<node [^>]*text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
                 a,b,c,d=map(int,m.groups()); sh(f"adb shell input tap {(a+c)//2} {(b+d)//2}")
     if any(("الفجر" in s) or ("الظهر" in s) for s in texts(dump(f"chk{attempt}"))): break
+
+sh("adb logcat -d -b crash > out/crash.txt 2>/dev/null")
+sh("adb logcat -d -t 400 > out/log.txt 2>/dev/null")
+try:
+    print("CRASH LOG:", open('out/crash.txt',encoding='utf-8',errors='replace').read()[-3000:], flush=True)
+except Exception as e:
+    print("no crash log", e, flush=True)
+
 x=dump("final"); print("texts:",texts(x)[:14],flush=True)
 sh("adb exec-out screencap -p > out/nav.png")
 nav=[t for t in texts(x) if t in ("الإعدادات","الأذكار","المسيجة","القبلة","الصلاة","التسبيح")]
