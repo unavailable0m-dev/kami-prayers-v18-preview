@@ -124,7 +124,7 @@ print("rehearsal done", flush=True)
 # --- recorded pass: open, hold, close. No UI dumps while recording (they stall the emulator),
 # fixed waits long enough for this emulator's tap-to-render latency.
 sh("adb shell rm -f /sdcard/qibla.mp4")
-rec = subprocess.Popen("adb shell screenrecord --time-limit 26 --bit-rate 8000000 /sdcard/qibla.mp4",
+rec = subprocess.Popen("adb shell screenrecord --size 720x1600 --time-limit 26 --bit-rate 2500000 /sdcard/qibla.mp4",
                        shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 for _ in range(20):
     time.sleep(0.5)
