@@ -29,6 +29,9 @@ def dump(tag):
     return open(p,encoding='utf-8',errors='replace').read() if os.path.exists(p) else ''
 def texts(x): return re.findall(r'text="([^"]+)"',x)
 sh("adb root"); time.sleep(3); sh("adb wait-for-device"); time.sleep(15)
+sh("adb shell settings put global hide_error_dialogs 1")
+sh("adb shell settings put secure anr_show_background 0")
+time.sleep(2)
 write_prefs("Cairo, Egypt")
 write_glass_prefs()
 sh("adb shell am force-stop com.kami.prayers"); time.sleep(2)
@@ -97,12 +100,19 @@ for attempt in range(4):
     print("attempt", attempt, "did not open; texts:", t[:6], flush=True)
 shot("qibla_open")
 time.sleep(1.2)
-# close with the same button (toggle); fall back to system back if it is still open
-sh(f"adb shell input tap {btn[0]} {btn[1]}")
+# close: the panel's own close control if it has one, else the same button, else system back
+close=None
+xc=dump("c0")
+for m in re.finditer(r'<node [^>]*content-desc="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xc):
+    if m.group(1) in ("إغلاق","Close"):
+        a,b,c,d=map(int,m.groups()[1:]); close=((a+c)//2,(b+d)//2); break
+print("close control found:", close, flush=True)
+cx,cy = close if close else btn
+sh(f"adb shell input tap {cx} {cy}")
 time.sleep(0.3); shot("qibla_closing")
 time.sleep(1.6); dismiss("c1"); shot("qibla_closed")
 still = "بوصلة القبلة" in texts(dump("c2"))
-print("panel still open after toggle:", still, flush=True)
+print("panel still open after close tap:", still, flush=True)
 if still:
     sh("adb shell input keyevent 4"); time.sleep(1.8); shot("qibla_closed")
 time.sleep(2)
