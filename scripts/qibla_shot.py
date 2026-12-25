@@ -28,28 +28,38 @@ def dump(tag):
     p='out/ui_%s.xml'%tag
     return open(p,encoding='utf-8',errors='replace').read() if os.path.exists(p) else ''
 def texts(x): return re.findall(r'text="([^"]+)"',x)
-sh("adb root"); time.sleep(3); sh("adb wait-for-device"); time.sleep(15)
+sh("adb root"); time.sleep(3); sh("adb wait-for-device")
+for _ in range(60):
+    if sh("adb shell getprop sys.boot_completed 2>/dev/null").strip()=="1": break
+    time.sleep(3)
+print("boot completed", flush=True)
+time.sleep(8)
 sh("adb shell settings put global hide_error_dialogs 1")
-time.sleep(2)
 write_prefs("Cairo, Egypt")
 write_glass_prefs()
-sh("adb shell am force-stop com.kami.prayers"); time.sleep(2)
+act=sh("adb shell cmd package resolve-activity --brief com.kami.prayers 2>/dev/null | tail -1").strip()
+print("launcher activity:", act, flush=True)
 ok=False
 for attempt in range(4):
     sh("adb shell am force-stop com.kami.prayers"); time.sleep(1)
-    sh("adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
+    sh("adb shell input keyevent 224"); time.sleep(1)
+    sh("adb shell wm dismiss-keyguard"); time.sleep(1)
+    r=subprocess.run(f"adb shell am start -W -n {act}", shell=True, text=True, capture_output=True)
+    print("am start:", r.stdout.strip().replace(chr(10),' | ')[:220], r.stderr.strip()[:120], flush=True)
     for i in range(12):
         time.sleep(5); x=dump(f"n{attempt}_{i}"); t=texts(x)
         if any(("الفجر" in s) or ("الظهر" in s) for s in t): ok=True; break
         if any(("isn't responding" in s) or ("not responding" in s) for s in t):
             for m in re.finditer(r'<node [^>]*text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
                 a,b,c,d=map(int,m.groups()); sh(f"adb shell input tap {(a+c)//2} {(b+d)//2}")
+    print("attempt", attempt, "ok", ok, "screen texts", t[:6], flush=True)
     if ok: break
 print("APP READY:", ok, flush=True)
 if not ok:
     print("APP DID NOT LAUNCH - aborting", flush=True)
     sh("adb logcat -d -b crash > out/crash.txt 2>/dev/null")
-    sh("adb logcat -d -t 300 > out/log.txt 2>/dev/null")
+    sh("adb logcat -d -t 800 > out/log.txt 2>/dev/null")
+    sh("adb shell pm list packages | grep kami > out/pkg.txt 2>/dev/null")
     raise SystemExit(1)
 def dismiss(tag):
     x=dump(tag); t=texts(x)
