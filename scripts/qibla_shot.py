@@ -48,7 +48,7 @@ write_glass_prefs()
 act=sh("adb shell cmd package resolve-activity --brief com.kami.prayers 2>/dev/null | tail -1").strip()
 print("launcher activity:", act, flush=True)
 ok=False
-for attempt in range(4):
+for attempt in range(3):
     sh("adb shell am force-stop com.kami.prayers"); time.sleep(1)
     sh("adb shell input keyevent 224"); time.sleep(1)
     sh("adb shell wm dismiss-keyguard"); time.sleep(1)
@@ -58,7 +58,7 @@ for attempt in range(4):
         r=subprocess.run(f"adb shell am start -W -n {act}", shell=True, text=True, capture_output=True)
         print("attempt",attempt,"am start rc",r.returncode,(r.stdout or '').strip().replace(chr(10),' | ')[:260],(r.stderr or '').strip()[:200], flush=True)
     print("focus:", sh("adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus").strip(), flush=True)
-    for i in range(10):
+    for i in range(36):
         time.sleep(5); x=dump(f"n{attempt}_{i}"); t=texts(x)
         if any(("الفجر" in s) or ("الظهر" in s) for s in t): ok=True; break
         if any(("isn't responding" in s) or ("not responding" in s) for s in t):
