@@ -65,16 +65,24 @@ btn=None
 for m in re.finditer(r'<node [^>]*content-desc="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
     if m.group(1) in ("القبلة","Qibla"):
         a,b,c,d=map(int,m.groups()[1:]); btn=((a+c)//2,(b+d)//2); break
+fallback=None
 if btn is None:
     m=re.search(r'text="Cairo"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
     if m:
-        a,b,c,d=map(int,m.groups()); btn=(min(1080-60, c+185), (b+d)//2)
-if btn is None: btn=(960,240)
-print("button tap at",btn,flush=True)
+        a,b,c,d=map(int,m.groups()); fallback=(min(1080-60, c+185), (b+d)//2)
+if btn is None: btn=fallback or (960,240)
+print("button found by content-desc:", btn is not None, "tap at", btn, flush=True)
 
 sh("adb shell rm -f /sdcard/qibla.mp4")
-sh("adb shell screenrecord --time-limit 10 --bit-rate 4000000 /sdcard/qibla.mp4 >/dev/null 2>&1 &")
-time.sleep(2.0)
+rec = subprocess.Popen("adb shell screenrecord --time-limit 20 --bit-rate 6000000 /sdcard/qibla.mp4",
+                       shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+# wait until the recorder is actually writing
+for _ in range(20):
+    time.sleep(0.5)
+    if sh("adb shell ls -l /sdcard/qibla.mp4 2>/dev/null").strip():
+        break
+time.sleep(1.5)
+print("recorder started", flush=True)
 sh(f"adb shell input tap {btn[0]} {btn[1]}")
 time.sleep(0.3); shot("qibla_opening")
 time.sleep(1.4); t=dismiss("o1"); print("open texts:", t[:8], flush=True); shot("qibla_open")
@@ -82,7 +90,12 @@ time.sleep(1.2)
 sh("adb shell input keyevent 4")
 time.sleep(0.3); shot("qibla_closing")
 time.sleep(1.6); dismiss("c1"); shot("qibla_closed")
-time.sleep(6)
+time.sleep(2)
+try: rec.terminate()
+except Exception: pass
+time.sleep(1)
+sh("adb shell pkill -f screenrecord")
+time.sleep(1)
 sh("adb pull /sdcard/qibla.mp4 out/qibla.mp4 >/dev/null 2>&1")
 print("video bytes:", os.path.getsize('out/qibla.mp4') if os.path.exists('out/qibla.mp4') else 0, flush=True)
 sh("adb logcat -d -b crash > out/crash.txt 2>/dev/null")
