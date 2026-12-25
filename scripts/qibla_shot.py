@@ -1,5 +1,13 @@
-import re, subprocess, time, os
+import re, subprocess, time, os, sys
 OUT="out"; os.makedirs(OUT, exist_ok=True)
+_log = open(os.path.join(OUT,'harness.log'),'w',encoding='utf-8',buffering=1)
+class _Tee:
+    def __init__(self,*fs): self.fs=fs
+    def write(self,x):
+        for f in self.fs: f.write(x)
+    def flush(self):
+        for f in self.fs: f.flush()
+sys.stdout = _Tee(sys.__stdout__, _log)
 DIR="/data/user/0/com.kami.prayers/shared_prefs"; PP=DIR+"/prayer_times_prefs.xml"
 def sh(c): return subprocess.run(c, shell=True, text=True, capture_output=True).stdout
 def write_prefs(city):
@@ -44,16 +52,21 @@ for attempt in range(4):
     sh("adb shell am force-stop com.kami.prayers"); time.sleep(1)
     sh("adb shell input keyevent 224"); time.sleep(1)
     sh("adb shell wm dismiss-keyguard"); time.sleep(1)
-    r=subprocess.run(f"adb shell am start -W -n {act}", shell=True, text=True, capture_output=True)
-    print("am start:", r.stdout.strip().replace(chr(10),' | ')[:220], r.stderr.strip()[:120], flush=True)
-    for i in range(12):
+    m=subprocess.run("adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1", shell=True, text=True, capture_output=True)
+    print("attempt",attempt,"monkey rc",m.returncode,(m.stdout or '').strip()[:160],(m.stderr or '').strip()[:160], flush=True)
+    if act:
+        r=subprocess.run(f"adb shell am start -W -n {act}", shell=True, text=True, capture_output=True)
+        print("attempt",attempt,"am start rc",r.returncode,(r.stdout or '').strip().replace(chr(10),' | ')[:260],(r.stderr or '').strip()[:200], flush=True)
+    print("focus:", sh("adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus").strip(), flush=True)
+    for i in range(10):
         time.sleep(5); x=dump(f"n{attempt}_{i}"); t=texts(x)
         if any(("الفجر" in s) or ("الظهر" in s) for s in t): ok=True; break
         if any(("isn't responding" in s) or ("not responding" in s) for s in t):
-            for m in re.finditer(r'<node [^>]*text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
-                a,b,c,d=map(int,m.groups()); sh(f"adb shell input tap {(a+c)//2} {(b+d)//2}")
-    print("attempt", attempt, "ok", ok, "screen texts", t[:6], flush=True)
+            for mm in re.finditer(r'<node [^>]*text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
+                a,b,c,d=map(int,mm.groups()); sh(f"adb shell input tap {(a+c)//2} {(b+d)//2}")
+    print("attempt", attempt, "ok", ok, "focus", sh("adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus").strip(), "texts", t[:6], flush=True)
     if ok: break
+    shot("attempt%d"%attempt)
 print("APP READY:", ok, flush=True)
 if not ok:
     print("APP DID NOT LAUNCH - aborting", flush=True)
