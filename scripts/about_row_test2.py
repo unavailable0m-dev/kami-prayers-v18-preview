@@ -47,6 +47,18 @@ def write_prefs(cityval):
     sh(f"adb shell mkdir -p {DIR}"); sh(f"adb shell \"cp /sdcard/pw.xml {PP}\"")
     sh(f"adb shell chown $(adb shell stat -c '%u:%g' /data/user/0/com.kami.prayers 2>/dev/null) {PP}")
     sh(f"adb shell chmod 660 {PP}")
+def drive_setup(x):
+    """fallback: finish the app's own setup so the card shows"""
+    t=[n[0] for n in nodes(x)]
+    if any("اختيار المدينة" in s for s in t): tap_label(x,"اختيار المدينة",True); time.sleep(5); x=dump("st1")
+    if any("Cairo, Egypt" in s for s in [n[0] for n in nodes(x)]): tap_label(x,"Cairo, Egypt"); time.sleep(5); x=dump("st2")
+    if any("اختيار طريقة الحساب" in s for s in [n[0] for n in nodes(x)]): tap_label(x,"اختيار طريقة الحساب",True); time.sleep(5); x=dump("st3")
+    for cand in ("Egyptian","مصر","الهيئة المصرية"):
+        if tap_label(x,cand,True): time.sleep(5); x=dump("st4"); break
+    if any("تأكيد وفتح التطبيق" in s for s in [n[0] for n in nodes(x)]):
+        tap_label(x,"تأكيد وفتح التطبيق",True); time.sleep(10)
+    return x
+
 def top(): return sh("adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'").strip()
 sh("adb root"); time.sleep(3); sh("adb wait-for-device"); time.sleep(20)
 sh("adb shell settings put global airplane_mode_on 0"); time.sleep(1)
@@ -55,6 +67,10 @@ write_prefs("Cairo, Egypt")
 sh("adb shell am force-stop com.kami.prayers"); time.sleep(2); sh("adb logcat -c")
 sh("adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
 x,t = wait_for(lambda t: any(("الفجر" in s) or ("الظهر" in s) for s in t), "card")
+if x is not None and any("اختيار المدينة" in s or "خلّينا نضبط" in s for s in t):
+    print("setup screen, driving it",flush=True)
+    drive_setup(x)
+    x,t = wait_for(lambda t: any(("الفجر" in s) or ("الظهر" in s) for s in t), "cardS", tries=8)
 if x is None:
     print("retry launch",flush=True)
     sh("adb shell am force-stop com.kami.prayers"); time.sleep(4)
