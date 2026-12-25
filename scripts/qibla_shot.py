@@ -96,6 +96,12 @@ def find_desc(x,names):
     return None
 dismiss("pre"); time.sleep(1)
 print("header shot bytes:", shot("header"), flush=True)
+# the updater job must be registered even when nothing was tapped
+sh("adb shell dumpsys jobscheduler > out/jobs.txt 2>/dev/null")
+j=sh("adb shell dumpsys jobscheduler 2>/dev/null | grep -i -B2 -A6 kami")
+print("---- jobscheduler kami ----", flush=True)
+print(j[:1500], flush=True)
+open('out/jobs_kami.txt','w',encoding='utf-8').write(j)
 x=dump("hdr")
 btn=find_desc(x,("القبلة","Qibla"))
 if btn is None:
