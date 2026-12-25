@@ -83,9 +83,19 @@ for _ in range(20):
         break
 time.sleep(1.5)
 print("recorder started", flush=True)
-sh(f"adb shell input tap {btn[0]} {btn[1]}")
-time.sleep(0.3); shot("qibla_opening")
-time.sleep(1.4); t=dismiss("o1"); print("open texts:", t[:8], flush=True); shot("qibla_open")
+opened=False
+for attempt in range(4):
+    sh(f"adb shell input tap {btn[0]} {btn[1]}")
+    if attempt==0:
+        time.sleep(0.3); shot("qibla_opening")
+    time.sleep(1.6)
+    t=dismiss("o%d"%attempt)
+    if any("بوصلة القبلة" in s for s in t):
+        opened=True
+        print("panel opened on attempt", attempt, flush=True)
+        break
+    print("attempt", attempt, "did not open; texts:", t[:6], flush=True)
+shot("qibla_open")
 time.sleep(1.2)
 # close with the same button (toggle); fall back to system back if it is still open
 sh(f"adb shell input tap {btn[0]} {btn[1]}")
