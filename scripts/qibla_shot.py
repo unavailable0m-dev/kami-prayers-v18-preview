@@ -85,6 +85,17 @@ if btn is None:
         a,b,c,d=map(int,m.groups()); btn=(min(1080-60,c+185),(b+d)//2)
 if btn is None: btn=(960,240)
 print("kaaba button at", btn, flush=True)
+# the month calendar's own card, for the size comparison
+cal=None
+for m in re.finditer(r'<node [^>]*text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
+    if ("تقويم" in m.group(1)) or ("Calendar" in m.group(1)):
+        a,b,c,d=map(int,m.groups()[1:]); cal=((a+c)//2,(b+d)//2); break
+print("calendar button at", cal, flush=True)
+if cal:
+    sh(f"adb shell input tap {cal[0]} {cal[1]}"); time.sleep(7)
+    shot("calendar_open")
+    sh("adb shell input keyevent 4"); time.sleep(6)
+    print("back on the prayer screen:", any(("الفجر" in t) for t in texts(dump("cal1"))), flush=True)
 # --- rehearsal: open once to learn where the panel's close control sits, then close again
 opened=False
 for attempt in range(4):
