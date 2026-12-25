@@ -25,6 +25,10 @@ for attempt in range(3):
     for i in range(10):
         time.sleep(6); x=dump(f"n{attempt}_{i}"); t=texts(x)
         if any(("الفجر" in s) or ("الظهر" in s) for s in t): break
+        if any("إمكانية الوصول" in s for s in t):
+            for m in re.finditer(r'<node [^>]*text="المتابعة بدون الصلاحية"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
+                a,b,c,d=map(int,m.groups()); sh(f"adb shell input tap {(a+c)//2} {(b+d)//2}")
+            time.sleep(4); continue
         if any(("isn't responding" in s) or ("not responding" in s) for s in t):
             for m in re.finditer(r'<node [^>]*text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
                 a,b,c,d=map(int,m.groups()); sh(f"adb shell input tap {(a+c)//2} {(b+d)//2}")
