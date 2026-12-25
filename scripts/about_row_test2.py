@@ -93,7 +93,11 @@ if x is None: print("RESULT: NO_SETTINGS",flush=True); raise SystemExit
 tap_label(x,"عن التطبيق",True)
 x,t = wait_for(lambda t: any(("التحقق من وجود تحديث" in s) for s in t), "about")
 sh("adb exec-out screencap -p > out/about.png")
-if x is None: print("RESULT: NO_ROW",flush=True); raise SystemExit
+if x is None:
+    print("CRASHBUF:", sh("adb logcat -d -b crash | tail -40").strip()[:2500],flush=True)
+    print("MAINBUF:", sh("adb logcat -d | grep -iE 'FATAL EXCEPTION' -A8 | tail -25").strip()[:1500],flush=True)
+    print("KAMI:", sh("adb logcat -d | grep -i KAMI_UPD | tail -8").strip()[:800],flush=True)
+    print("RESULT: NO_ROW",flush=True); raise SystemExit
 row=[n for n in nodes(x) if "التحقق من وجود تحديث" in n[0]][0]
 print("ROW:",row,flush=True)
 _,cx,cy,a1,b1,a2,b2 = row
