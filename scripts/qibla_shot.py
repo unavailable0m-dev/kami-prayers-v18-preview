@@ -100,6 +100,80 @@ if opened:
     if "بوصلة القبلة" in texts(dump("rclosed")):
         sh("adb shell input keyevent 4"); time.sleep(2.5)
     print("back to closed state:", "بوصلة القبلة" not in texts(dump("rstate")), flush=True)
+# --- recorded pass: open, hold, close. No UI dumps while recording (they stall the emulator),
+# fixed waits long enough for this emulator's tap-to-render latency.
+sh("adb shell rm -f /sdcard/qibla.mp4")
+rec = subprocess.Popen("adb shell screenrecord --time-limit 26 --bit-rate 8000000 /sdcard/qibla.mp4",
+                       shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+for _ in range(20):
+    time.sleep(0.5)
+    if sh("adb shell ls -l /sdcard/qibla.mp4 2>/dev/null").strip(): break
+time.sleep(2.0)
+print("recorder started", flush=True)
+sh(f"adb shell input tap {btn[0]} {btn[1]}")
+time.sleep(8.0)
+shot("qibla_open")
+time.sleep(2.0)
+cx,cy = close if close else btn
+print("closing at", cx, cy, flush=True)
+sh(f"adb shell input tap {cx} {cy}")
+time.sleep(8.0)
+shot("qibla_closed")
+try:
+    rec.wait(timeout=60)
+except Exception as e:
+    print("recorder wait:", e, flush=True)
+time.sleep(2)
+still = "بوصلة القبلة" in texts(dump("final"))
+print("panel still open at the end:", still, flush=True)
+if still:
+    sh(f"adb shell input tap {cx} {cy}"); time.sleep(4)
+    print("after second close tap, still open:", "بوصلة القبلة" in texts(dump("final2")), flush=True)
+sh("adb pull /sdcard/qibla.mp4 out/qibla.mp4 >/dev/null 2>&1")
+print("video bytes:", os.path.getsize('out/qibla.mp4') if os.path.exists('out/qibla.mp4') else 0, flush=True)
+sh("adb logcat -d -b crash > out/crash.txt 2>/dev/null")
+    sh("adb logcat -d -t 800 > out/log.txt 2>/dev/null")
+    sh("adb shell pm list packages | grep kami > out/pkg.txt 2>/dev/null")
+    raise SystemExit(1)
+def dismiss(tag):
+    x=dump(tag); t=texts(x)
+    for label in ("Wait","المتابعة بدون صلاحية"):
+        for m in re.finditer(r'<node [^>]*text="'+re.escape(label)+r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
+            a,b,c,d=map(int,m.groups()); sh(f"adb shell input tap {(a+c)//2} {(b+d)//2}"); time.sleep(2)
+    return t
+def shot(name):
+    sh("adb exec-out screencap -p > out/%s.png"%name)
+    return os.path.getsize('out/%s.png'%name)
+def find_desc(x,names):
+    for m in re.finditer(r'<node [^>]*content-desc="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
+        if m.group(1) in names:
+            a,b,c,d=map(int,m.groups()[1:]); return ((a+c)//2,(b+d)//2)
+    return None
+dismiss("pre"); time.sleep(1)
+print("header shot bytes:", shot("header"), flush=True)
+x=dump("hdr")
+btn=find_desc(x,("القبلة","Qibla"))
+if btn is None:
+    m=re.search(r'text="Cairo"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
+    if m:
+        a,b,c,d=map(int,m.groups()); btn=(min(1080-60,c+185),(b+d)//2)
+if btn is None: btn=(960,240)
+print("kaaba button at", btn, flush=True)
+# --- rehearsal: open once to learn where the panel's close control sits, then close again
+opened=False
+for attempt in range(4):
+    sh(f"adb shell input tap {btn[0]} {btn[1]}"); time.sleep(2.2)
+    t=dismiss("r%d"%attempt)
+    if any("بوصلة القبلة" in s for s in t): opened=True; print("rehearsal opened on attempt",attempt,flush=True); break
+    print("rehearsal attempt",attempt,"no panel;",t[:5],flush=True)
+close=find_desc(dump("rclose"),("إغلاق","Close"))
+print("close control at", close, flush=True)
+if opened:
+    cx,cy = close if close else btn
+    sh(f"adb shell input tap {cx} {cy}"); time.sleep(2.5)
+    if "بوصلة القبلة" in texts(dump("rclosed")):
+        sh("adb shell input keyevent 4"); time.sleep(2.5)
+    print("back to closed state:", "بوصلة القبلة" not in texts(dump("rstate")), flush=True)
 # --- recorded pass: open, hold, close, at real speed. The recorder stops itself so the mp4 is finalised.
 sh("adb shell rm -f /sdcard/qibla.mp4")
 rec = subprocess.Popen("adb shell screenrecord --time-limit 15 --bit-rate 8000000 /sdcard/qibla.mp4",
