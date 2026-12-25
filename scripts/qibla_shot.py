@@ -35,15 +35,22 @@ write_prefs("Cairo, Egypt")
 write_glass_prefs()
 sh("adb shell am force-stop com.kami.prayers"); time.sleep(2)
 ok=False
-for attempt in range(3):
+for attempt in range(4):
+    sh("adb shell am force-stop com.kami.prayers"); time.sleep(1)
     sh("adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
-    for i in range(10):
-        time.sleep(6); x=dump(f"n{attempt}_{i}"); t=texts(x)
+    for i in range(12):
+        time.sleep(5); x=dump(f"n{attempt}_{i}"); t=texts(x)
         if any(("الفجر" in s) or ("الظهر" in s) for s in t): ok=True; break
         if any(("isn't responding" in s) or ("not responding" in s) for s in t):
             for m in re.finditer(r'<node [^>]*text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
                 a,b,c,d=map(int,m.groups()); sh(f"adb shell input tap {(a+c)//2} {(b+d)//2}")
     if ok: break
+print("APP READY:", ok, flush=True)
+if not ok:
+    print("APP DID NOT LAUNCH - aborting", flush=True)
+    sh("adb logcat -d -b crash > out/crash.txt 2>/dev/null")
+    sh("adb logcat -d -t 300 > out/log.txt 2>/dev/null")
+    raise SystemExit(1)
 def dismiss(tag):
     x=dump(tag); t=texts(x)
     for label in ("Wait","المتابعة بدون صلاحية"):
@@ -83,33 +90,30 @@ if opened:
     if "بوصلة القبلة" in texts(dump("rclosed")):
         sh("adb shell input keyevent 4"); time.sleep(2.5)
     print("back to closed state:", "بوصلة القبلة" not in texts(dump("rstate")), flush=True)
-# --- recorded pass: open, hold, close, at real speed
+# --- recorded pass: open, hold, close, at real speed. The recorder stops itself so the mp4 is finalised.
 sh("adb shell rm -f /sdcard/qibla.mp4")
-rec = subprocess.Popen("adb shell screenrecord --time-limit 45 --bit-rate 8000000 /sdcard/qibla.mp4",
+rec = subprocess.Popen("adb shell screenrecord --time-limit 15 --bit-rate 8000000 /sdcard/qibla.mp4",
                        shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 for _ in range(20):
     time.sleep(0.5)
     if sh("adb shell ls -l /sdcard/qibla.mp4 2>/dev/null").strip(): break
-time.sleep(2.0)
+time.sleep(1.5)
 print("recorder started", flush=True)
 sh(f"adb shell input tap {btn[0]} {btn[1]}")
 time.sleep(3.0)
 shot("qibla_open")
-time.sleep(1.0)
+time.sleep(1.5)
 cx,cy = close if close else btn
 sh(f"adb shell input tap {cx} {cy}")
-time.sleep(3.0)
+time.sleep(2.5)
 shot("qibla_closed")
-time.sleep(1.0)
+try:
+    rec.wait(timeout=40)
+except Exception as e:
+    print("recorder wait:", e, flush=True)
+time.sleep(2)
 still = "بوصلة القبلة" in texts(dump("final"))
 print("panel still open at the end:", still, flush=True)
-if still:
-    sh("adb shell input keyevent 4"); time.sleep(2.0)
-time.sleep(1)
-try: rec.terminate()
-except Exception: pass
-time.sleep(1)
-sh("adb shell pkill -f screenrecord"); time.sleep(1)
 sh("adb pull /sdcard/qibla.mp4 out/qibla.mp4 >/dev/null 2>&1")
 print("video bytes:", os.path.getsize('out/qibla.mp4') if os.path.exists('out/qibla.mp4') else 0, flush=True)
 sh("adb logcat -d -b crash > out/crash.txt 2>/dev/null")
