@@ -1,0 +1,71 @@
+import re, subprocess, time, os
+OUT="out"; os.makedirs(OUT, exist_ok=True)
+def sh(c): return subprocess.run(c, shell=True, text=True, capture_output=True).stdout
+def nodes(x):
+    out=[]
+    for tag in re.findall(r'<node [^>]*?/?>', x):
+        t=re.search(r'text="([^"]*)"', tag); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if t and b:
+            a1,b1,a2,b2=map(int,b.groups()); out.append((t.group(1),(a1+a2)//2,(b1+b2)//2,a1,b1,a2,b2))
+    return out
+def dump(tag):
+    sh("adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml out/ui_%s.xml >/dev/null 2>&1"%tag)
+    p='out/ui_%s.xml'%tag
+    return open(p,encoding='utf-8',errors='replace').read() if os.path.exists(p) else ''
+def tap_label(x,label,contains=False):
+    for t,cx,cy,*_ in nodes(x):
+        if (label in t) if contains else (t==label):
+            sh(f"adb shell input tap {cx} {cy}"); print(f"   tap {t!r}",flush=True); return True
+    return False
+def dismiss(x):
+    t=[n[0] for n in nodes(x)]
+    if any(("isn't responding" in s) or ("not responding" in s) for s in t): tap_label(x,"Wait"); time.sleep(3); return True
+    if any("keeps stopping" in s for s in t):
+        print("   CRASH DIALOG",flush=True); tap_label(x,"App info"); time.sleep(2); sh("adb shell input keyevent 4"); return True
+    if any("إمكانية الوصول" in s for s in t): tap_label(x,"المتابعة بدون الصلاحية"); time.sleep(4); return True
+    return False
+def cur():
+    return sh("adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'").strip()
+sh("adb root"); time.sleep(3); sh("adb wait-for-device"); time.sleep(6)
+sh("adb shell settings put global airplane_mode_on 0"); time.sleep(1)
+sh("adb shell am force-stop com.kami.prayers"); time.sleep(2); sh("adb logcat -c")
+sh("adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
+# get to the settings screen
+for i in range(8):
+    time.sleep(6); x=dump(f"s{i}")
+    if dismiss(x): continue
+    t=[n[0] for n in nodes(x) if n[0]]
+    print("main",i,t[:8],flush=True)
+    if any(("الفجر" in s) or ("الظهر" in s) for s in t): break
+tap_label(x,"الإعدادات"); time.sleep(6)
+x=dump("settings"); print("settings:",[n[0] for n in nodes(x) if n[0]][:10],flush=True)
+dismiss(x); tap_label(x,"عن التطبيق",True); time.sleep(6)
+x=dump("about"); about=[n for n in nodes(x) if n[0]]
+print("about:",[n[0] for n in about][:12],flush=True)
+row=[n for n in about if "التحقق من وجود تحديث" in n[0]]
+print("ROW:",row,flush=True)
+sh("adb exec-out screencap -p > out/about.png")
+if not row:
+    print("RESULT: NO_ROW",flush=True); raise SystemExit
+t,cx,cy,a1,b1,a2,b2=row[0]
+# tap 1: the row itself
+sh(f"adb shell input tap {cx} {cy}"); time.sleep(6)
+x=dump("after1"); top=cur()
+print("after row tap:",[n[0] for n in nodes(x) if n[0]][:10],flush=True)
+print("top:",top,flush=True)
+print("KAMI_UPD:",sh("adb logcat -d | grep -i 'KAMI_UPD' | tail -4").strip(),flush=True)
+sh("adb exec-out screencap -p > out/after_row_tap.png")
+hit1 = "UpdateActivity" in top
+# back to the app, go to the prayer screen, tap the same coordinates
+sh("adb shell input keyevent 4"); time.sleep(3)
+sh("adb shell am force-stop com.kami.prayers"); time.sleep(2)
+sh("adb logcat -c")
+sh("adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1"); time.sleep(12)
+x=dump("prayer"); print("prayer:",[n[0] for n in nodes(x) if n[0]][:6],flush=True)
+dismiss(x)
+sh(f"adb shell input tap {cx} {cy}"); time.sleep(6)
+top2=cur(); print("top after stray tap:",top2,flush=True)
+print("KAMI_UPD stray:",sh("adb logcat -d | grep -i 'KAMI_UPD' | tail -4").strip(),flush=True)
+sh("adb exec-out screencap -p > out/stray_tap.png")
+hit2 = "UpdateActivity" in top2
+print("RESULT:", "PASS" if (hit1 and not hit2) else "FAIL", "row_tap_opened=",hit1,"stray_opened=",hit2,flush=True)
