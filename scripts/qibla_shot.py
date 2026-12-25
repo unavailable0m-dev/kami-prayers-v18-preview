@@ -42,7 +42,7 @@ for _ in range(60):
     time.sleep(3)
 print("boot completed", flush=True)
 time.sleep(8)
-sh("adb shell settings put global hide_error_dialogs 1")
+sh("adb shell settings put global hide_error_dialogs 0")
 write_prefs("Cairo, Egypt")
 write_glass_prefs()
 act=sh("adb shell cmd package resolve-activity --brief com.kami.prayers 2>/dev/null | tail -1").strip()
@@ -66,7 +66,13 @@ for attempt in range(4):
                 a,b,c,d=map(int,mm.groups()); sh(f"adb shell input tap {(a+c)//2} {(b+d)//2}")
     print("attempt", attempt, "ok", ok, "focus", sh("adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus").strip(), "texts", t[:6], flush=True)
     if ok: break
-    shot("attempt%d"%attempt)
+    print("---- crash buffer ----", flush=True)
+    print(sh("adb logcat -d -b crash -t 200 2>/dev/null")[-3000:], flush=True)
+    print("---- exit info ----", flush=True)
+    print(sh("adb shell dumpsys activity exit-info com.kami.prayers 2>/dev/null")[:3000], flush=True)
+    print("---- app log ----", flush=True)
+    print(sh("adb logcat -d -t 200 2>/dev/null | grep -i -E 'kami|AndroidRuntime|FATAL' | tail -40"), flush=True)
+    sh("adb exec-out screencap -p > out/attempt%d.png"%attempt)
 print("APP READY:", ok, flush=True)
 if not ok:
     print("APP DID NOT LAUNCH - aborting", flush=True)
