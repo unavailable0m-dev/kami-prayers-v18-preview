@@ -55,6 +55,11 @@ write_prefs("Cairo, Egypt")
 sh("adb shell am force-stop com.kami.prayers"); time.sleep(2); sh("adb logcat -c")
 sh("adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
 x,t = wait_for(lambda t: any(("الفجر" in s) or ("الظهر" in s) for s in t), "card")
+if x is None:
+    print("retry launch",flush=True)
+    sh("adb shell am force-stop com.kami.prayers"); time.sleep(4)
+    sh("adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
+    x,t = wait_for(lambda t: any(("الفجر" in s) or ("الظهر" in s) for s in t), "card2")
 if x is None: print("RESULT: NO_CARD",flush=True); raise SystemExit
 # settings
 tap_label(x,"الإعدادات")
@@ -67,8 +72,15 @@ if x is None: print("RESULT: NO_ROW",flush=True); raise SystemExit
 row=[n for n in nodes(x) if "التحقق من وجود تحديث" in n[0]][0]
 print("ROW:",row,flush=True)
 _,cx,cy,a1,b1,a2,b2 = row
-tap_xy(cx,cy); time.sleep(7)
-top1=top(); print("top after row tap:",top1,flush=True)
+tops=[]
+for (lx,ly,tag) in ((cx,cy,"center"),(a2-40,cy,"right"),(a1+40,cy,"left")):
+    tap_xy(lx,ly); time.sleep(6)
+    t1=top(); print(f"top after {tag} tap:",t1,flush=True)
+    print("KAMI_UPD:",sh("adb logcat -d | grep -i 'KAMI_UPD' | tail -4").strip(),flush=True)
+    print("FATAL:",sh("adb logcat -d | grep -A3 'FATAL EXCEPTION' | tail -6").strip()[:400],flush=True)
+    tops.append(t1)
+    if "UpdateActivity" in t1: break
+top1 = tops[-1]
 print("KAMI_UPD:",sh("adb logcat -d | grep -i 'KAMI_UPD' | tail -3").strip(),flush=True)
 sh("adb exec-out screencap -p > out/after_row_tap.png")
 hit1 = "UpdateActivity" in top1
