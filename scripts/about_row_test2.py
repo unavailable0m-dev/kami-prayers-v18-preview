@@ -65,12 +65,20 @@ sh("adb shell settings put global airplane_mode_on 0"); time.sleep(1)
 sh("adb shell am force-stop com.kami.prayers"); time.sleep(3)
 write_prefs("Cairo, Egypt")
 sh("adb shell am force-stop com.kami.prayers"); time.sleep(2); sh("adb logcat -c")
-sh("adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
-x,t = wait_for(lambda t: any(("الفجر" in s) or ("الظهر" in s) for s in t), "card")
-if x is not None and any("اختيار المدينة" in s or "خلّينا نضبط" in s for s in t):
-    print("setup screen, driving it",flush=True)
-    drive_setup(x)
-    x,t = wait_for(lambda t: any(("الفجر" in s) or ("الظهر" in s) for s in t), "cardS", tries=8)
+def launch():
+    sh("adb shell am start -n com.kami.prayers/com.example.MainActivity >/dev/null 2>&1")
+def ensure_card(tag):
+    for attempt in range(3):
+        launch(); time.sleep(10)
+        x,t = wait_for(lambda t: any(("الفجر" in s) or ("الظهر" in s) for s in t), f"{tag}{attempt}", tries=8)
+        if x is not None:
+            return x,t
+        if t and any("اختيار المدينة" in s or "خلّينا نضبط" in s for s in t):
+            drive_setup(x)
+            x,t = wait_for(lambda t: any(("الفجر" in s) or ("الظهر" in s) for s in t), f"{tag}S{attempt}", tries=6)
+            if x is not None: return x,t
+    return None,[]
+x,t = ensure_card("card")
 if x is None:
     print("retry launch",flush=True)
     sh("adb shell am force-stop com.kami.prayers"); time.sleep(4)
@@ -102,8 +110,7 @@ sh("adb exec-out screencap -p > out/after_row_tap.png")
 hit1 = "UpdateActivity" in top1
 sh("adb shell input keyevent 4"); time.sleep(3)
 sh("adb shell am force-stop com.kami.prayers"); time.sleep(3); sh("adb logcat -c")
-sh("adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
-x,t = wait_for(lambda t: any(("الفجر" in s) or ("الظهر" in s) for s in t), "prayer2")
+x,t = ensure_card("prayer2")
 if x is None: print("RESULT: NO_CARD2 hit1=",hit1,flush=True); raise SystemExit
 tap_xy(cx,cy); time.sleep(7)
 top2=top(); print("top after stray tap:",top2,flush=True)
