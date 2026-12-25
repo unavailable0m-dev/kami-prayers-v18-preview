@@ -46,10 +46,21 @@ for attempt in range(3):
             for m in re.finditer(r'<node [^>]*text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
                 a,b,c,d=map(int,m.groups()); sh(f"adb shell input tap {(a+c)//2} {(b+d)//2}")
     if ok: break
-time.sleep(3)
-sh("adb exec-out screencap -p > out/header.png")
+def dismiss(tag):
+    x=dump(tag); t=texts(x)
+    for label in ("Wait","المتابعة بدون صلاحية"):
+        for m in re.finditer(r'<node [^>]*text="'+re.escape(label)+r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
+            a,b,c,d=map(int,m.groups()); sh(f"adb shell input tap {(a+c)//2} {(b+d)//2}"); time.sleep(2)
+    return t
+
+def shot(name):
+    sh("adb exec-out screencap -p > out/%s.png"%name)
+    return os.path.getsize('out/%s.png'%name)
+
+dismiss("pre")
+time.sleep(1)
+print("header shot bytes:", shot("header"), flush=True)
 x=dump("hdr")
-# locate the Qibla button: content-desc on the clickable icon, else the right end of the header row
 btn=None
 for m in re.finditer(r'<node [^>]*content-desc="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
     if m.group(1) in ("القبلة","Qibla"):
@@ -57,28 +68,25 @@ for m in re.finditer(r'<node [^>]*content-desc="([^"]*)"[^>]*bounds="\[(\d+),(\d
 if btn is None:
     m=re.search(r'text="Cairo"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
     if m:
-        a,b,c,d=map(int,m.groups()); btn=(min(1080-60, c+180), (b+d)//2)
+        a,b,c,d=map(int,m.groups()); btn=(min(1080-60, c+185), (b+d)//2)
 if btn is None: btn=(960,240)
 print("button tap at",btn,flush=True)
+
 sh("adb shell rm -f /sdcard/qibla.mp4")
-sh("adb shell screenrecord --time-limit 9 --bit-rate 4000000 /sdcard/qibla.mp4 >/dev/null 2>&1 &")
+sh("adb shell screenrecord --time-limit 10 --bit-rate 4000000 /sdcard/qibla.mp4 >/dev/null 2>&1 &")
 time.sleep(2.0)
 sh(f"adb shell input tap {btn[0]} {btn[1]}")
-time.sleep(0.25); sh("adb exec-out screencap -p > out/qibla_opening.png")
-time.sleep(1.6); sh("adb exec-out screencap -p > out/qibla_open.png")
-t1=texts(dump("open"))
-print("open screen texts:", t1[:10], flush=True)
-time.sleep(1.6)
+time.sleep(0.3); shot("qibla_opening")
+time.sleep(1.4); t=dismiss("o1"); print("open texts:", t[:8], flush=True); shot("qibla_open")
+time.sleep(1.2)
 sh(f"adb shell input tap {btn[0]} {btn[1]}")
-time.sleep(0.25); sh("adb exec-out screencap -p > out/qibla_closing.png")
-time.sleep(1.8); sh("adb exec-out screencap -p > out/qibla_closed.png")
-t2=texts(dump("closed"))
-print("closed screen texts:", t2[:10], flush=True)
-time.sleep(5)
+time.sleep(0.3); shot("qibla_closing")
+time.sleep(1.6); dismiss("c1"); shot("qibla_closed")
+time.sleep(6)
 sh("adb pull /sdcard/qibla.mp4 out/qibla.mp4 >/dev/null 2>&1")
 print("video bytes:", os.path.getsize('out/qibla.mp4') if os.path.exists('out/qibla.mp4') else 0, flush=True)
 sh("adb logcat -d -b crash > out/crash.txt 2>/dev/null")
-try: print("CRASH LOG:", open('out/crash.txt',encoding='utf-8',errors='replace').read()[-2500:], flush=True)
+try: print("CRASH LOG:", open('out/crash.txt',encoding='utf-8',errors='replace').read()[-2000:], flush=True)
 except Exception as e: print("no crash log",e,flush=True)
 sh("adb logcat -d -t 300 > out/log.txt 2>/dev/null")
 print("DONE",flush=True)
