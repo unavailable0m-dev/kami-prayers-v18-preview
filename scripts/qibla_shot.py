@@ -94,7 +94,28 @@ def find_desc(x,names):
         if m.group(1) in names:
             a,b,c,d=map(int,m.groups()[1:]); return ((a+c)//2,(b+d)//2)
     return None
+def ensure_no_anr(tag, rounds=8):
+    """Tap Wait on any ANR dialog until none is showing. Returns True when clear."""
+    clear = False
+    for k in range(rounds):
+        x = dump(f"{tag}_anr{k}"); t = texts(x)
+        anr = any(("isn't responding" in s) or ("not responding" in s) for s in t)
+        if not anr:
+            clear = True
+            break
+        hit = None
+        for m in re.finditer(r'<node [^>]*text="(?:Wait|انتظار)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
+            a,b,c,d = map(int, m.groups()); hit = ((a+c)//2, (b+d)//2); break
+        print("  ANR up (%s round %d), tapping %s" % (tag, k, hit), flush=True)
+        if hit:
+            sh(f"adb shell input tap {hit[0]} {hit[1]}")
+        time.sleep(6)
+    print("  ANR clear (%s): %s" % (tag, clear), flush=True)
+    return clear
+
+ensure_no_anr("pre0")
 dismiss("pre"); time.sleep(1)
+ensure_no_anr("pre1")
 print("header shot bytes:", shot("header"), flush=True)
 # the updater job must be registered even when nothing was tapped
 sh("adb shell dumpsys jobscheduler > out/jobs.txt 2>/dev/null")
@@ -122,13 +143,16 @@ if cal:
     sh("adb shell input keyevent 4"); time.sleep(6)
     print("back on the prayer screen:", any(("الفجر" in t) for t in texts(dump("cal1"))), flush=True)
 # --- rehearsal: one open, then close with the X, so the recorded pass starts closed
-sh(f"adb shell input tap {btn[0]} {btn[1]}"); time.sleep(7)
+ensure_no_anr("pre2")
+sh(f"adb shell input tap {btn[0]} {btn[1]}"); time.sleep(9)
+ensure_no_anr("reh")
 close=(968,243)
 print("close control at", close, flush=True)
 sh(f"adb shell input tap {close[0]} {close[1]}"); time.sleep(7)
 print("rehearsal done", flush=True)
 # --- recorded pass: open, hold, close. No UI dumps while recording (they stall the emulator),
 # fixed waits long enough for this emulator's tap-to-render latency.
+ensure_no_anr("pre3")
 sh("adb shell rm -f /sdcard/qibla.mp4")
 rec = subprocess.Popen("adb shell screenrecord --size 360x800 --time-limit 14 --bit-rate 800000 /sdcard/qibla.mp4",
                        shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -138,7 +162,7 @@ for _ in range(20):
 time.sleep(2.0)
 print("recorder started", flush=True)
 sh(f"adb shell input tap {btn[0]} {btn[1]}")
-time.sleep(4.0)
+time.sleep(9.0)
 shot("qibla_open")
 time.sleep(1.0)
 cx,cy = close if close else btn
