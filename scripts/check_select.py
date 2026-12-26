@@ -81,7 +81,10 @@ for i in range(40):
     if find(ns,"responding"):
         w=exact(ns,"Wait") or exact(ns,"انتظار")
         if w: tap(w)
-    inst=exact(ns,"تحديث") or exact(ns,"Update") or exact(ns,"تثبيت") or exact(ns,"Install")
+    inst=None
+    for n in (ns or []):
+        if n["text"] and n["text"].strip().lower() in ("update","install","تحديث","تثبيت"):
+            inst=n; break
     if find(ns,"Do you want to update") and inst:
         print("  installer dialog -> install", flush=True); tap(inst); state="installing"; break
     if find(ns,"تم تجهيز التحديث"): print("  app: update prepared", flush=True)
