@@ -45,12 +45,13 @@ act = sh("adb shell cmd package resolve-activity --brief com.kami.prayers 2>/dev
 print("activity:", act, flush=True)
 sh("adb shell am force-stop com.kami.prayers"); time.sleep(2)
 print(sh("adb shell am start -W -n " + act).replace(chr(10), " | ")[:300], flush=True)
-ready = False
-for i in range(20):
-    time.sleep(3); f = focus()
-    if "com.kami.prayers" in f and "Not Responding" not in f:
+# wait for the app's own UI, not just focus: the first frame can still be black
+ready = False; x = ""
+for i in range(14):
+    time.sleep(4); x = dump("n%d" % i); t = texts(x)
+    if any(("الفجر" in s) or ("الظهر" in s) or ("المغرب" in s) for s in t):
         ready = True; break
-    print("  focus:", f, flush=True)
+    print("  focus:", focus(), "texts:", t[:4], flush=True)
 print("APP READY:", ready, flush=True)
 sh("adb exec-out screencap -p > out/header.png")
 if not ready:
@@ -59,7 +60,11 @@ if not ready:
     sh("adb exec-out screencap -p > out/notready.png")
     raise SystemExit(1)
 # the Kaaba button sits at the end of the location bar, right side, under the status bar
-btn = (975, 244)
+btn = None
+for m in re.finditer(r'<node [^>]*content-desc="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x):
+    if m.group(1) in ("القبلة", "Qibla"):
+        a, b, c, d = map(int, m.groups()[1:]); btn = ((a + c) // 2, (b + d) // 2); break
+if btn is None: btn = (975, 244)
 print("tapping the Kaaba button at", btn, flush=True)
 sh("adb shell input tap %d %d" % btn)
 time.sleep(12)
