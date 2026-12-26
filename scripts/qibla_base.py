@@ -52,11 +52,11 @@ x=dump("home")
 open("out/base_home_texts.txt","w").write("\n".join(texts(x)))
 sh("adb exec-out screencap -p > out/base_home.png")
 got=False
-for needle in ("القبلة","Qibla"):
-    x=dump("nav"); dismiss(x)
-    if tap_text(x, needle): got=True; break
-time.sleep(8)
-x=dump("qibla"); dismiss(x)
-open("out/base_qibla_texts.txt","w").write("\n".join(texts(x)))
-sh("adb exec-out screencap -p > out/base_qibla.png")
+for attempt in range(4):
+    sh("adb shell input tap 738 2190"); time.sleep(9)
+    x=dump("qibla%d"%attempt); dismiss(x)
+    t=texts(x)
+    open("out/base_qibla_texts_%d.txt"%attempt,"w").write("\n".join(t))
+    sh("adb exec-out screencap -p > out/base_qibla_%d.png"%attempt)
+    if any(("بوصلة" in s2) or ("اتجاه" in s2) or ("راوية" in s2) for s2 in t): got=True; break
 open("out/base_done.txt","w").write("tapped_qibla %s\n"%got)
