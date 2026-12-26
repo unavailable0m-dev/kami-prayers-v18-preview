@@ -45,6 +45,10 @@ sh("adb shell settings put global hide_error_dialogs 0")
 sh("adb shell input keyevent 224"); sh("adb shell wm dismiss-keyguard")
 time.sleep(25)
 prefs()
+# the app's own PrayerLiveUpdateService misses Android 15's 10s foreground deadline on this
+# starved emulator and kills the process before the UI can be driven. Disable just that
+# component for the test run; the Qibla panel does not use it.
+print("disable service:", sh("adb shell pm disable-user --user 0 com.kami.prayers/com.example.notification.PrayerLiveUpdateService 2>&1").strip(), flush=True)
 act = sh("adb shell cmd package resolve-activity --brief com.kami.prayers 2>/dev/null | tail -1").strip()
 print("activity:", act, flush=True)
 sh("adb shell am force-stop com.kami.prayers"); time.sleep(2)
