@@ -23,7 +23,7 @@ jobs:
           emulator-options: -no-window -no-snapshot -no-snapshot-save -wipe-data -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -memory 4096 -cores 6
           emulator-boot-timeout: 2400
           script: |
-            python3 scripts/job_probe2.py
+            python3 scripts/job_probe3.py
       - name: Upload
         if: always()
         uses: actions/upload-artifact@v4
