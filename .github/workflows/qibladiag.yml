@@ -1,0 +1,57 @@
+name: qibladiag
+on:
+  workflow_dispatch: {}
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Boot and diagnose
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -no-snapshot-save -wipe-data -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -memory 4096 -cores 6
+          emulator-boot-timeout: 2400
+          script: |
+            set -x
+            mkdir -p out
+            sha256sum test/app3.apk test/app2.apk | tee out/sha.txt
+            adb shell df -h /data | tee out/df.txt
+            echo "=== CONTROL: v49c (known good) ===" | tee out/diag.txt
+            adb install -r -g test/app2.apk 2>&1 | tail -3 | tee -a out/diag.txt
+            adb shell dumpsys package com.kami.prayers | grep -E "versionCode|versionName" | tee -a out/diag.txt
+            adb logcat -c
+            adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+            sleep 45
+            adb exec-out screencap -p > out/control49.png
+            adb logcat -d > out/logcat49.txt
+            adb shell am force-stop com.kami.prayers
+            adb uninstall com.kami.prayers | tee -a out/diag.txt
+            echo "=== TEST: v50 ===" | tee -a out/diag.txt
+            adb install -r -g test/app3.apk 2>&1 | tail -3 | tee -a out/diag.txt
+            adb shell dumpsys package com.kami.prayers | grep -E "versionCode|versionName" | tee -a out/diag.txt
+            adb logcat -c
+            adb shell monkey -p com.kami.prayers -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+            sleep 45
+            adb exec-out screencap -p > out/test50.png
+            adb logcat -d > out/logcat50.txt
+            adb shell pm path com.kami.prayers | tee -a out/diag.txt
+            adb shell ls -l /data/app/*/com.kami.prayers*/ 2>&1 | tee -a out/apkdir.txt
+            grep -iE "dex|art |SupervisorKt|NoClassDef" out/logcat50.txt | head -40 | tee -a out/diag.txt
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qibladiag
+          path: out/**
+          if-no-files-found: warn
