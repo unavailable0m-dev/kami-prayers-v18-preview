@@ -25,7 +25,7 @@ jobs:
           script: |
             sha256sum test/app4.apk | tee out_sha.txt; mkdir -p out; mv out_sha.txt out/
             adb install -r -g test/app4.apk
-            python3 scripts/update_probe.py
+            python3 scripts/update_probe2.py
       - name: Upload
         if: always()
         uses: actions/upload-artifact@v4
