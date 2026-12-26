@@ -48,7 +48,11 @@ prefs()
 # the app's own PrayerLiveUpdateService misses Android 15's 10s foreground deadline on this
 # starved emulator and kills the process before the UI can be driven. Disable just that
 # component for the test run; the Qibla panel does not use it.
-print("disable service:", sh("adb shell pm disable-user --user 0 com.kami.prayers/com.example.notification.PrayerLiveUpdateService 2>&1").strip(), flush=True)
+for cmd in ("pm disable-user --user 0", "pm disable --user 0"):
+    out = sh("adb shell %s com.kami.prayers/com.example.notification.PrayerLiveUpdateService 2>&1" % cmd).strip()
+    print("disable service (%s): %s" % (cmd, out), flush=True)
+    if "disabled" in out: break
+print("launcher stop:", sh("adb shell am force-stop com.android.launcher3 2>&1").strip()[:120], flush=True)
 act = sh("adb shell cmd package resolve-activity --brief com.kami.prayers 2>/dev/null | tail -1").strip()
 print("activity:", act, flush=True)
 sh("adb shell am force-stop com.kami.prayers"); time.sleep(2)
@@ -60,8 +64,10 @@ for i in range(18):
     if any(("الفجر" in s) or ("الظهر" in s) or ("المغرب" in s) for s in t):
         ready = True; break
     if any("responding" in s for s in t):
-        print("  ANR dialog, answering Wait", flush=True)
-        tap_wait(x); time.sleep(5); continue
+        print("  dialog up, answering Wait then bringing the app forward:", t[:2], flush=True)
+        tap_wait(x); time.sleep(3)
+        sh("adb shell am start -n " + act)
+        time.sleep(4); continue
     print("  focus:", focus(), "texts:", t[:3], flush=True)
 print("APP READY:", ready, flush=True)
 sh("adb exec-out screencap -p > out/header.png")
