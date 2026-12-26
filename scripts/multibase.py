@@ -61,6 +61,8 @@ for _ in range(80):
 print("boot completed", flush=True)
 sh("adb shell settings put global hide_error_dialogs 0")
 time.sleep(20)
+# the AOSP launcher ANRs on this emulator and its dialog eats the taps: get rid of it
+print("launcher stop:", sh("adb shell am force-stop com.android.launcher3").strip()[:80], flush=True)
 results = []
 for ver, src in BASES:
     print("\n===== base %s" % ver, flush=True)
@@ -80,11 +82,18 @@ for ver, src in BASES:
     sh("adb shell am force-stop com.kami.prayers"); time.sleep(1)
     sh("adb shell am start -W -n com.kami.prayers/com.kami.updater.UpdateActivity --ez auto true >/dev/null 2>&1")
     ns = None; btn = None; offered = ""
-    for i in range(14):
+    for i in range(16):
         time.sleep(4); ns = nodes(dump("b%s_%d" % (ver, i)))
         btn = exact(ns, "تحديث الآن")
         if btn: break
         if find(ns, "لديك أحدث إصدار"): break
+        if find(ns, "responding"):
+            w = exact(ns, "Wait") or exact(ns, "انتظار")
+            print("  dialog up, answering Wait and re-opening the update screen", flush=True)
+            if w: tap(w)
+            time.sleep(2)
+            sh("adb shell am start -n com.kami.prayers/com.kami.updater.UpdateActivity --ez auto true >/dev/null 2>&1")
+            continue
     if not btn:
         print("  no update offered; screen:", [n['text'][:30] for n in (ns or []) if n['text']][:6], flush=True)
         results.append((ver, "NO UPDATE OFFERED", "", "")); continue
@@ -97,6 +106,9 @@ for ver, src in BASES:
         time.sleep(3); ns = nodes(dump("p%s_%d" % (ver, i)))
         if find(ns, "التحديث الصغير غير متاح"):
             state = "full-offer"; break
+        if find(ns, "responding"):
+            w = exact(ns, "Wait") or exact(ns, "انتظار")
+            if w: tap(w)
         inst = exact(ns, "تحديث") or exact(ns, "Update") or exact(ns, "تثبيت") or exact(ns, "Install")
         if find(ns, "Do you want to update") and inst:
             print("  installer dialog, tapping install", flush=True)
