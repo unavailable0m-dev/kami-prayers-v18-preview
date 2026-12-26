@@ -24,7 +24,7 @@ jobs:
           emulator-boot-timeout: 2400
           script: |
             mkdir -p out
-            python3 scripts/job_probe4.py 2>&1 | tee out/probe.txt
+            python3 scripts/job_probe5.py 2>&1 | tee out/probe.txt
       - name: Upload
         if: always()
         uses: actions/upload-artifact@v4
