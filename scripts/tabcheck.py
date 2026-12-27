@@ -70,6 +70,16 @@ for i,xc in enumerate([135,405,675,945]):
 json.dump(res, open(OUT+"/tabs.json","w"), ensure_ascii=False, indent=1)
 # back to the first slot for a final wide shot
 sh("adb shell input tap 135 %d" % ty); time.sleep(4); shot("final")
+
+# the Qibla panel: measure the cards' side edges
+x=dump("hdr")
+btn=[n for n in nodes(x) if n['desc'] in ("القبلة","Qibla")]
+bx,by=(btn[0]['x'],btn[0]['y']) if btn else (975,244)
+print("kaaba at", bx, by, flush=True)
+sh("adb shell input tap %d %d" % (bx,by)); time.sleep(9)
+shot("qibla_panel")
+print("qibla text:", [n['text'] for n in nodes(dump("q1")) if n['text']][:4], flush=True)
+sh("adb shell input keyevent 4"); time.sleep(4)
 sh("adb logcat -d -b crash > out/crash.txt 2>/dev/null")
 print("crash bytes:", os.path.getsize("out/crash.txt"), flush=True)
 print("DONE", flush=True)
