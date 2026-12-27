@@ -59,7 +59,12 @@ def wait_prayers(tag, limit=12):
         time.sleep(5)
     return dump(tag+"last")
 
-prefs(); sh("adb shell am force-stop com.kami.prayers"); time.sleep(2)
+prefs()
+# the app's own live-update service misses Android 15's 10s foreground deadline and kills the
+# process mid-test; disable it again after the install, it gets re-enabled by the package replace
+sh("adb shell pm disable --user 0 com.kami.prayers/com.example.notification.PrayerLiveUpdateService")
+print("live service:", sh("adb shell pm list packages -d | grep kami").strip()[:80], flush=True)
+sh("adb shell am force-stop com.kami.prayers"); time.sleep(2)
 sh("adb shell am start -n com.kami.prayers/com.example.MainActivity >/dev/null 2>&1")
 x=wait_prayers("boot")
 print("prayer page:", bool(find(x,"الفجر","Fajr")), alltext(x,8), flush=True)
@@ -88,7 +93,12 @@ if n:
         x=dump("pk%d"%tries); n=find(x,"Kami Prayers","Kami","كامي"); tries+=1
     print("kami row:", n, "scrolls", tries, flush=True)
     if n:
-        tap(n); time.sleep(5); x=dump("wprev"); shot("f5_preview"); print("preview:", alltext(x,12), flush=True)
+        if n['y'] > 2000:
+            sh("adb shell input swipe 540 1400 540 1100 400"); time.sleep(3)
+            x=dump("picker_hi"); n2=find(x,"Kami Prayers","Kami","كامي")
+            if n2: n=n2
+            print("kami row after lift:", n, flush=True)
+        tap(n); time.sleep(6); x=dump("wprev"); shot("f5_preview"); print("preview:", alltext(x,12), flush=True)
         sh("adb shell input swipe 540 1250 540 950 1800"); time.sleep(8)
 home(); time.sleep(4); shot("f6_home")
 print("bound:", [l.split('ComponentInfo{')[-1].rstrip('}') for l in sh("adb shell dumpsys appwidget 2>/dev/null").splitlines() if "tracker" in l.lower()][:3], flush=True)
