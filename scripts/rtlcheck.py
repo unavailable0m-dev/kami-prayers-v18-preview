@@ -47,21 +47,18 @@ print("boot completed", flush=True)
 print("locale before:", sh("adb shell getprop persist.sys.locale").strip(), sh("adb shell getprop ro.product.locale").strip(), flush=True)
 sh("adb shell setprop persist.sys.locale ar-EG")
 sh("adb shell settings put system system_locales ar-EG")
-sh("adb shell am broadcast -a android.intent.action.LOCALE_CHANGED >/dev/null 2>&1")
+print("system locale set; the app gets its own ar-EG locale after install", flush=True)
 time.sleep(5)
-sh("adb shell stop"); time.sleep(3); sh("adb shell start")
-for _ in range(60):
-    time.sleep(3)
-    if sh("adb shell getprop sys.boot_completed 2>/dev/null").strip()=="1": break
-print("framework restarted, locale:", sh("adb shell getprop persist.sys.locale").strip(), flush=True)
-time.sleep(15)
 sh("adb shell settings put global hide_error_dialogs 0")
 print(sh("adb install -r -g test/app3.apk").strip()[-80:], flush=True)
 sh("adb shell pm disable --user 0 com.kami.prayers/com.example.notification.PrayerLiveUpdateService >/dev/null 2>&1")
+# per-app locale: makes this app render right-to-left like his phone, without restarting the framework
+print("app locale:", sh("adb shell cmd locale set-app-locales com.kami.prayers --locales ar-EG 2>&1").strip()[:100], flush=True)
+time.sleep(3)
 sh("adb shell am force-stop com.android.launcher3 >/dev/null 2>&1")
 prefs()
 sh("adb shell am force-stop com.kami.prayers"); time.sleep(2)
-sh("adb shell am start -W -n com.kami.prayers/com.example.MainActivity >/dev/null 2>&1")
+print(sh("adb shell am start -W -n com.kami.prayers/com.example.MainActivity 2>&1").replace(chr(10)," | ")[:200], flush=True)
 ready=False
 for i in range(16):
     time.sleep(4); x=dump("n%d"%i); t=[n['text'] for n in nodes(x) if n['text']]
