@@ -76,12 +76,14 @@ for k in range(8):
     alive = sh("adb shell pidof com.kami.prayers").strip()
     print("after swipe", k+1, "pid=", alive, flush=True)
     if not alive: break
-# open the Qibla panel for the band measurement
-sh("adb shell am force-stop com.kami.prayers"); time.sleep(2)
-sh("adb shell am start -n com.kami.prayers/com.example.MainActivity >/dev/null 2>&1"); time.sleep(8)
-x=dump("hdr")
+# back to the top, then open the Qibla panel from the header button
+for k in range(8):
+    sh("adb shell input swipe 540 500 540 1500 250"); time.sleep(1)
+time.sleep(2); shot("top_again")
+x=dump("top")
 btn=[n for n in nodes(x) if n['desc'] in ("القبلة","Qibla")]
 bx,by=(btn[0]['x'],btn[0]['y']) if btn else (975,244)
+print("kaaba btn:", bx, by, flush=True)
 sh("adb shell input tap %d %d" % (bx,by)); time.sleep(9)
 shot("qibla_panel")
 print("qibla texts:", [n['text'] for n in nodes(dump("q1")) if n['text']][:4], flush=True)
