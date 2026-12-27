@@ -92,6 +92,14 @@ if n:
         sh("adb shell input swipe 540 1700 540 900 500"); time.sleep(3)
         x=dump("pk%d"%tries); n=find(x,"Kami Prayers","Kami","كامي"); tries+=1
     print("kami row:", n, "scrolls", tries, flush=True)
+    if n is None:
+        srch=find(x,"Search","بحث")
+        print("search field:", srch, flush=True)
+        if srch:
+            tap(srch); sh('adb shell input text "Kami"'); time.sleep(4)
+            x=dump("search"); shot("f4b_search")
+            print("search results:", alltext(x,10), flush=True)
+            n=find(x,"Kami Prayers","Kami")
     if n:
         if n['y'] > 2000:
             sh("adb shell input swipe 540 1400 540 1100 400"); time.sleep(3)
