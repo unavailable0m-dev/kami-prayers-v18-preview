@@ -73,7 +73,12 @@ if n:
     tap(n); x=dump("picker"); shot("s2_picker")
     print("picker texts:", alltext(x, 30), flush=True)
     n=find(x,"Kami Prayers","Kami","كامي")
-    print("kami row:", n, flush=True)
+    tries=0
+    while n is None and tries<8:
+        sh("adb shell input swipe 540 1700 540 900 400"); time.sleep(2)
+        x=dump("picker%d"%tries); n=find(x,"Kami Prayers","Kami","كامي"); tries+=1
+    print("kami row:", n, "after", tries, "scrolls", flush=True)
+    shot("s2b_picker_found")
     if n:
         tap(n); x=dump("wprev"); shot("s3_preview")
         print("preview texts:", alltext(x, 20), flush=True)
