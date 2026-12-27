@@ -30,6 +30,14 @@ def prefs():
     sh('adb shell "cp /sdcard/pw.xml %s/prayer_times_prefs.xml"' % DIR)
     sh("adb shell chown $(adb shell stat -c '%%u:%%g' /data/user/0/com.kami.prayers 2>/dev/null) %s/prayer_times_prefs.xml" % DIR)
     sh("adb shell chmod 660 %s/prayer_times_prefs.xml" % DIR)
+    g = DIR + "/kami_glass_access_setup.xml"
+    open('/tmp/gw.xml','w',encoding='utf-8').write(
+        "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"
+        "    <boolean name=\"explained\" value=\"true\" />\n</map>\n")
+    sh("adb push /tmp/gw.xml /sdcard/gw.xml >/dev/null 2>&1")
+    sh('adb shell "cp /sdcard/gw.xml %s"' % g)
+    sh("adb shell chown $(adb shell stat -c '%%u:%%g' /data/user/0/com.kami.prayers 2>/dev/null) %s" % g)
+    sh("adb shell chmod 660 " + g)
 
 sh("adb root"); sh("adb wait-for-device")
 for _ in range(80):
@@ -58,6 +66,10 @@ ready=False
 for i in range(16):
     time.sleep(4); x=dump("n%d"%i); t=[n['text'] for n in nodes(x) if n['text']]
     if any("الفجر" in s or "الظهر" in s for s in t): ready=True; break
+    if any("المتابعة بدون الصلاحية" in s for s in t):
+        b=[n for n in nodes(x) if n['text']=="المتابعة بدون الصلاحية"]
+        if b: sh("adb shell input tap %d %d" % (b[0]['x'], b[0]['y'])); time.sleep(4)
+        continue
     if any("responding" in s for s in t):
         w=[n for n in nodes(x) if n['text'] in ("Wait","انتظار")]
         if w: sh("adb shell input tap %d %d" % (w[0]['x'], w[0]['y']))
