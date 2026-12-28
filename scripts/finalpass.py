@@ -18,11 +18,16 @@ def dump(n):
 prefs()
 sh("adb shell am force-stop com.kami.prayers")
 sh("adb shell am start -n com.kami.prayers/com.example.MainActivity"); time.sleep(18)
+for _ in range(3):
+    sh("adb shell input tap 540 1359"); time.sleep(3)
 dump("a0"); shot("p0_prayer")
+for _ in range(2):
+    sh("adb shell input tap 540 1359"); time.sleep(2)
 sh("adb shell input tap 665 2224"); time.sleep(6)
 shot("b1_mushaf_top"); dump("u1_top")
 for i in range(10):
     sh("adb shell input swipe 540 1800 540 500 250"); time.sleep(2)
+    sh("adb shell input tap 540 1359"); time.sleep(1)
 shot("b2_mushaf_end"); dump("u2_end")
 sh("adb shell input tap 900 2224"); time.sleep(5)
 sh("adb shell dumpsys gfxinfo com.kami.prayers reset")
