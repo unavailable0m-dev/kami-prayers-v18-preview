@@ -1,0 +1,53 @@
+name: smooth2
+on:
+  workflow_dispatch: {}
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Boot and capture
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -no-snapshot-save -wipe-data -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -memory 4096 -cores 6
+          emulator-boot-timeout: 2400
+          script: |
+            mkdir -p out
+            adb install -r -g test/app3.apk 2>&1 | tee out/install.txt
+            adb shell am start -n com.kami.prayers/com.example.MainActivity; sleep 12
+            adb shell uiautomator dump /sdcard/a0.xml >/dev/null 2>&1; adb pull /sdcard/a0.xml out/a0.xml >/dev/null 2>&1
+            adb shell input keyevent KEYCODE_BACK; sleep 3
+            adb shell am start -n com.kami.prayers/com.example.MainActivity; sleep 12
+            adb exec-out screencap -p > out/p0_prayer.png
+            adb shell dumpsys gfxinfo com.kami.prayers reset > /dev/null
+            adb shell input swipe 540 1750 540 750 240; sleep 1
+            adb shell input swipe 540 750 540 1750 240; sleep 1
+            adb shell input swipe 540 1750 540 750 240; sleep 1
+            adb shell input swipe 540 750 540 1750 240; sleep 1
+            adb shell input swipe 540 1750 540 750 240; sleep 1
+            adb shell input swipe 540 750 540 1750 240; sleep 1
+            adb shell input swipe 540 1750 540 750 240; sleep 1
+            adb shell input swipe 540 750 540 1750 240; sleep 1
+            adb shell dumpsys gfxinfo com.kami.prayers > out/gfx.txt
+            adb shell dumpsys gfxinfo com.kami.prayers framestats > out/gfx_frames.txt
+            adb exec-out screencap -p > out/p1_after.png
+            adb shell uiautomator dump /sdcard/a1.xml >/dev/null 2>&1; adb pull /sdcard/a1.xml out/a1.xml >/dev/null 2>&1
+            adb logcat -d | grep -iE "FATAL|AndroidRuntime" > out/log.txt
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smooth2
+          path: out/**
+          if-no-files-found: warn
