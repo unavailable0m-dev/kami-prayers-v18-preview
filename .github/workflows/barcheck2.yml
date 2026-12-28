@@ -1,0 +1,54 @@
+name: barcheck2
+on:
+  workflow_dispatch: {}
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Boot and capture
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -no-snapshot-save -wipe-data -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -memory 4096 -cores 6
+          emulator-boot-timeout: 2400
+          script: |
+            mkdir -p out
+            adb install -r -g test/app3.apk 2>&1 | tee out/install.txt
+            adb shell am start -n com.kami.prayers/com.example.MainActivity; sleep 20
+            adb shell uiautomator dump /sdcard/u0.xml >/dev/null 2>&1; adb pull /sdcard/u0.xml out/u0.xml >/dev/null 2>&1
+            adb shell input tap 540 1868; sleep 5
+            adb shell input tap 540 1868; sleep 5
+            adb exec-out screencap -p > out/b0_after_onboarding.png
+            adb shell uiautomator dump /sdcard/u0b.xml >/dev/null 2>&1; adb pull /sdcard/u0b.xml out/u0b.xml >/dev/null 2>&1
+            adb shell input tap 665 2224; sleep 6
+            adb exec-out screencap -p > out/b1_mushaf_top.png
+            adb shell input swipe 540 1800 540 500 250; sleep 2
+            adb shell input swipe 540 1800 540 500 250; sleep 2
+            adb shell input swipe 540 1800 540 500 250; sleep 2
+            adb shell input swipe 540 1800 540 500 250; sleep 2
+            adb shell input swipe 540 1800 540 500 250; sleep 2
+            adb shell input swipe 540 1800 540 500 250; sleep 2
+            adb shell input swipe 540 1800 540 500 250; sleep 2
+            adb shell input swipe 540 1800 540 500 250; sleep 2
+            adb shell input swipe 540 1800 540 500 250; sleep 3
+            adb exec-out screencap -p > out/b2_mushaf_end.png
+            adb shell uiautomator dump /sdcard/u1.xml >/dev/null 2>&1; adb pull /sdcard/u1.xml out/u1.xml >/dev/null 2>&1
+            adb logcat -d | grep -iE "FATAL|AndroidRuntime" > out/log.txt
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: barcheck2
+          path: out/**
+          if-no-files-found: warn
