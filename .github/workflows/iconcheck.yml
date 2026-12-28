@@ -1,0 +1,59 @@
+name: iconcheck
+on:
+  workflow_dispatch: {}
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Boot and capture
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -no-snapshot-save -wipe-data -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -memory 4096 -cores 6
+          emulator-boot-timeout: 2400
+          script: |
+            set +e
+            mkdir -p out
+            adb install -r -g test/app3.apk 2>&1 | tee out/install.txt
+            adb shell pm disable-user --user 0 com.kami.prayers/com.example.notification.PrayerLiveUpdateService 2>&1 | tee -a out/install.txt
+            adb shell dumpsys package com.kami.prayers | grep -iE "LauncherMain|LauncherRamadan" -A3 > out/aliases_initial.txt
+            adb shell input keyevent KEYCODE_HOME; sleep 10
+            adb exec-out screencap -p > out/i1_normal.png
+            adb shell uiautomator dump /sdcard/u1.xml >/dev/null 2>&1; adb pull /sdcard/u1.xml out/u1.xml >/dev/null 2>&1
+            adb shell pm enable com.kami.prayers/com.kami.prayers.LauncherRamadan
+            adb shell pm disable com.kami.prayers/com.kami.prayers.LauncherMain
+            adb shell dumpsys package com.kami.prayers | grep -iE "LauncherMain|LauncherRamadan" -A3 > out/aliases_ramadan.txt
+            adb shell am force-stop com.google.android.apps.nexuslauncher; sleep 2
+            adb shell input keyevent KEYCODE_HOME; sleep 10
+            adb exec-out screencap -p > out/i2_ramadan.png
+            adb shell settings put secure themed_icons 1
+            adb shell am force-stop com.google.android.apps.nexuslauncher; sleep 2
+            adb shell input keyevent KEYCODE_HOME; sleep 10
+            adb exec-out screencap -p > out/i3_themed_ramadan.png
+            adb shell pm enable com.kami.prayers/com.kami.prayers.LauncherMain
+            adb shell pm disable com.kami.prayers/com.kami.prayers.LauncherRamadan
+            adb shell am force-stop com.google.android.apps.nexuslauncher; sleep 2
+            adb shell input keyevent KEYCODE_HOME; sleep 10
+            adb exec-out screencap -p > out/i4_themed_normal.png
+            adb shell am start -n com.kami.prayers/com.example.MainActivity; sleep 8
+            adb exec-out screencap -p > out/i5_app.png
+            adb shell uiautomator dump /sdcard/u2.xml >/dev/null 2>&1; adb pull /sdcard/u2.xml out/u2.xml >/dev/null 2>&1
+            adb logcat -d | grep -iE "FATAL|AndroidRuntime|IconSwitch" > out/log.txt
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iconcheck
+          path: out/**
+          if-no-files-found: warn
