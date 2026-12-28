@@ -27,6 +27,16 @@ def dismiss(name):
 def dump(n):
     return dismiss(n)
 
+def close_dialog():
+    """Any app dialog on top (month calendar, city picker) blocks the tabs: close it first."""
+    for i in range(3):
+        xml = dump("cd%d" % i)
+        ns = nodes(xml)
+        n = find(ns, "إغلاق")
+        if n:
+            tap(n, 2); continue
+        break
+
 def _unused_dump(n):
     sh("adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1")
     sh("adb pull /sdcard/u.xml %s/%s.xml" % (OUT, n))
