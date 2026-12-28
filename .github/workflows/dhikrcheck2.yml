@@ -23,10 +23,9 @@ jobs:
           emulator-options: -no-window -no-snapshot -no-snapshot-save -wipe-data -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -memory 4096 -cores 6
           emulator-boot-timeout: 2400
           script: |
-            set +e
             mkdir -p out
             adb install -r -g test/app3.apk 2>&1 | tee out/install.txt
-            adb shell pm disable-user --user 0 com.kami.prayers/com.example.notification.PrayerLiveUpdateService 2>&1 | tee -a out/install.txt
+            adb shell pm disable com.kami.prayers/com.example.notification.PrayerLiveUpdateService 2>&1 | tee -a out/install.txt
             python3 scripts/dhikrcheck.py 2>&1 | tee -a out/install.txt
             adb logcat -d | grep -iE "FATAL|AndroidRuntime" > out/log.txt
       - name: Upload
