@@ -23,17 +23,21 @@ jobs:
           emulator-options: -no-window -no-snapshot -no-snapshot-save -wipe-data -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -memory 4096 -cores 6
           emulator-boot-timeout: 2400
           script: |
-            set +e
             mkdir -p out
             adb install -r -g test/app3.apk 2>&1 | tee out/install.txt
-            adb shell pm disable-user --user 0 com.kami.prayers/com.example.notification.PrayerLiveUpdateService 2>&1 | tee -a out/install.txt
+            adb shell pm disable com.kami.prayers/com.example.notification.PrayerLiveUpdateService 2>&1 | tee -a out/install.txt
             adb shell am start -n com.kami.prayers/com.example.MainActivity; sleep 15
             adb exec-out screencap -p > out/s0_prayer.png
+            adb shell uiautomator dump /sdcard/u0.xml >/dev/null 2>&1; adb pull /sdcard/u0.xml out/u0.xml >/dev/null 2>&1
             adb shell dumpsys gfxinfo com.kami.prayers reset > /dev/null
-            for i in 1 2 3 4 5 6; do
-              adb shell input swipe 540 1750 540 750 240; sleep 1
-              adb shell input swipe 540 750 540 1750 240; sleep 1
-            done
+            adb shell input swipe 540 1750 540 750 240; sleep 1
+            adb shell input swipe 540 750 540 1750 240; sleep 1
+            adb shell input swipe 540 1750 540 750 240; sleep 1
+            adb shell input swipe 540 750 540 1750 240; sleep 1
+            adb shell input swipe 540 1750 540 750 240; sleep 1
+            adb shell input swipe 540 750 540 1750 240; sleep 1
+            adb shell input swipe 540 1750 540 750 240; sleep 1
+            adb shell input swipe 540 750 540 1750 240; sleep 1
             adb shell dumpsys gfxinfo com.kami.prayers > out/gfx.txt
             adb shell dumpsys gfxinfo com.kami.prayers framestats > out/gfx_frames.txt
             adb exec-out screencap -p > out/s1_prayer_after.png
