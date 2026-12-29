@@ -46,6 +46,10 @@ for _ in range(80):
     time.sleep(3)
 note("boot completed")
 sh("adb shell settings put global hide_error_dialogs 1")
+# a fresh boot sometimes lands on a system app's first-run screen that steals focus
+sh("adb shell pm disable-user --user 0 com.google.android.calendar >/dev/null 2>&1")
+sh("adb shell pm disable-user --user 0 com.google.android.apps.docs >/dev/null 2>&1")
+sh("adb shell input keyevent 4"); time.sleep(2)
 note(sh("adb install -r -g test/app3.apk").strip()[-70:])
 note("sensors: %s"%sh("adb shell dumpsys sensorservice | grep -iE '^[0-9]+\)|Sensor List' | head -12").replace("\n"," | ")[:300])
 
