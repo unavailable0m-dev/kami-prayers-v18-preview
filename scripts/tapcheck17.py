@@ -138,10 +138,20 @@ def open_widget_list(tag):
         sh("adb shell input keyevent 4"); time.sleep(2)
     xml=dump(tag+"_p"); ns=nodes(xml); shot(tag+"_picker")
     note("%s picker: %d nodes"%(tag,len(ns)))
-    app=find(ns,"سراج","Kami")
+    # the picker starts on the system apps; the app entry is further down
+    app=None
+    for i in range(9):
+        ns=nodes(xml)
+        app=find(ns,"سراج","Kami")
+        if app: break
+        sh("adb shell input swipe 540 1900 540 900 400"); time.sleep(2)
+        xml=dump(tag+"_pp%d"%i); summ(tag+"_pp%d"%i,xml); shot(tag+"_pp%d"%i)
+        note("%s picker scroll %d: %s"%(tag,i,"; ".join((x["desc"] or x["text"])[:18] for x in nodes(xml) if (x["text"] or x["desc"]))[:150]))
     if app:
         note("%s app entry %s at %d,%d"%(tag,(app["desc"] or app["text"])[:16],app["cx"],app["cy"]))
         tap(app,5)
+    else:
+        note("%s app entry not found"%tag)
     xml=dump(tag+"_a"); summ(tag+"_a",xml); shot(tag+"_app")
     note("%s list: %s"%(tag,"; ".join((x["desc"] or x["text"])[:22] for x in nodes(xml) if (x["text"] or x["desc"]))[:220]))
     for i in range(8):
