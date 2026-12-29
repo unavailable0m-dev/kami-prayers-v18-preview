@@ -45,7 +45,7 @@ for _ in range(80):
     if sh("adb shell getprop sys.boot_completed 2>/dev/null").strip()=="1": break
     time.sleep(3)
 note("boot completed")
-sh("adb shell settings put global hide_error_dialogs 0")
+sh("adb shell settings put global hide_error_dialogs 1")
 note(sh("adb install -r -g test/app3.apk").strip()[-70:])
 note("sensors: %s"%sh("adb shell dumpsys sensorservice | grep -iE '^[0-9]+\)|Sensor List' | head -12").replace("\n"," | ")[:300])
 
@@ -115,7 +115,16 @@ def ensure_ready(tag):
 
 seed()
 note("ready: %s"%ensure_ready("r"))
+# clear anything the slow emulator threw up before the real capture
+for i in range(4):
+    xml=dump("pre%d"%i); ns=nodes(xml)
+    if find(ns,"isn't responding") or find(ns,"يستجيب"):
+        w=find(ns,"Wait","انتظار")
+        if w: tap(w); continue
+    break
+sh("adb shell am start -n %s/com.example.MainActivity"%PKG); time.sleep(6)
 xml=dump("app"); ns=summ("app",xml); shot("a_app")
+note("app screen: %s"%"; ".join((x["desc"] or x["text"])[:24] for x in ns if (x["text"] or x["desc"]))[:300])
 btn=find(ns,"القبلة")
 if btn:
     note("kaaba node [%d,%d][%d,%d] %dx%d"%(btn["x1"],btn["y1"],btn["x2"],btn["y2"],btn["x2"]-btn["x1"],btn["y2"]-btn["y1"]))
@@ -123,6 +132,7 @@ else:
     note("kaaba node not found; falling back to 975,244")
     sh("adb shell input tap 975 244")
 
+note("pid before: %s"%sh("adb shell pidof com.kami.prayers").strip())
 sh("adb logcat -c"); time.sleep(1)
 if btn: tap(btn,1)
 else: sh("adb shell input tap 975 244")
@@ -136,6 +146,7 @@ for i in range(6):
     if find(ns,"القبلة","قبلة","Qibla") and not find(ns,"مواقيت الصلاة"):
         note("qibla screen nodes: %s"%"; ".join((x["text"] or x["desc"])[:26] for x in ns if (x["text"] or x["desc"]))[:300])
         break
+note("pid after: %s"%sh("adb shell pidof com.kami.prayers").strip())
 open("%s/crash.txt"%OUT,"w").write(sh("adb logcat -d -b crash"))
 open("%s/log_qibla.txt"%OUT,"w").write(sh("adb logcat -d | grep -iE 'FATAL|AndroidRuntime|Exception|qibla|Qibla|Sensor|sensor' | tail -200"))
 open("%s/log_full.txt"%OUT,"w").write(sh("adb logcat -d | tail -400"))
