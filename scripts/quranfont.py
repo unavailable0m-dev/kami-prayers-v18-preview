@@ -58,11 +58,21 @@ sh("adb push /tmp/pw.xml /sdcard/pw.xml >/dev/null 2>&1"); sh("adb shell mkdir -
 sh('adb shell "cp /sdcard/pw.xml %s/prayer_times_prefs.xml"' % DIR)
 sh("adb shell chown $(adb shell stat -c '%%u:%%g' /data/user/0/com.kami.prayers 2>/dev/null) %s/prayer_times_prefs.xml" % DIR)
 sh("adb shell chmod 660 %s/prayer_times_prefs.xml" % DIR)
+open('/tmp/gw.xml','w',encoding='utf-8').write(
+    "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"
+    "    <boolean name=\"explained\" value=\"true\" />\n</map>\n")
+sh("adb push /tmp/gw.xml /sdcard/gw.xml >/dev/null 2>&1")
+sh('adb shell "cp /sdcard/gw.xml %s/kami_glass_access_setup.xml"' % DIR)
+sh("adb shell chown $(adb shell stat -c '%%u:%%g' /data/user/0/com.kami.prayers 2>/dev/null) %s/kami_glass_access_setup.xml" % DIR)
+sh("adb shell chmod 660 %s/kami_glass_access_setup.xml" % DIR)
 sh("adb shell am force-stop "+PKG); time.sleep(2)
 sh("adb shell am start -n %s/com.example.MainActivity"%PKG); time.sleep(14)
 for i in range(6):
     xml=dump("pre%d"%i); ns=nodes(xml)
     if clear_sys(ns): continue
+    cont=find(ns,"المتابعة بدون الصلاحية")
+    if cont:
+        sh("adb shell input tap %d %d"%(cont["cx"],cont["cy"])); time.sleep(3); continue
     if find(ns,"مواقيت الصلاة","المصحف"): break
     sh("adb shell am start -n %s/com.example.MainActivity"%PKG); time.sleep(8)
 xml=dump("app"); ns=nodes(xml)
