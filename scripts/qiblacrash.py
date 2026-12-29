@@ -60,14 +60,14 @@ def seed():
     sh("adb push /tmp/pw.xml /sdcard/pw.xml >/dev/null 2>&1")
     sh("adb shell mkdir -p "+DIR)
     sh('adb shell "cp /sdcard/pw.xml %s/prayer_times_prefs.xml"' % DIR)
-    sh("adb shell chown $(adb shell stat -c '%u:%g' /data/user/0/com.kami.prayers 2>/dev/null) %s/prayer_times_prefs.xml" % DIR)
+    sh("adb shell chown $(adb shell stat -c '%%u:%%g' /data/user/0/com.kami.prayers 2>/dev/null) %s/prayer_times_prefs.xml" % DIR)
     sh("adb shell chmod 660 %s/prayer_times_prefs.xml" % DIR)
     open('/tmp/gw.xml','w',encoding='utf-8').write(
         "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"
         "    <boolean name=\"explained\" value=\"true\" />\n</map>\n")
     sh("adb push /tmp/gw.xml /sdcard/gw.xml >/dev/null 2>&1")
     sh('adb shell "cp /sdcard/gw.xml %s/kami_glass_access_setup.xml"' % DIR)
-    sh("adb shell chown $(adb shell stat -c '%u:%g' /data/user/0/com.kami.prayers 2>/dev/null) %s/kami_glass_access_setup.xml" % DIR)
+    sh("adb shell chown $(adb shell stat -c '%%u:%%g' /data/user/0/com.kami.prayers 2>/dev/null) %s/kami_glass_access_setup.xml" % DIR)
     sh("adb shell chmod 660 %s/kami_glass_access_setup.xml" % DIR)
     note("prefs seeded")
 
