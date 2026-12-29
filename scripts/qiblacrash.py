@@ -115,6 +115,8 @@ def ensure_ready(tag):
 
 seed()
 note("ready: %s"%ensure_ready("r"))
+open("%s/launch_crash.txt"%OUT,"w").write(sh("adb logcat -d -b crash"))
+open("%s/launch_log.txt"%OUT,"w").write(sh("adb logcat -d | grep -iE 'kami|FATAL|AndroidRuntime' | tail -120"))
 # clear anything the slow emulator threw up before the real capture
 for i in range(4):
     xml=dump("pre%d"%i); ns=nodes(xml)
