@@ -57,6 +57,28 @@ note("boot completed")
 sh("adb shell settings put global hide_error_dialogs 0")
 note(sh("adb install -r -g test/app3.apk").strip()[-70:])
 
+def seed():
+    """Write the setup answer straight into the app's prefs so the wizard does not block the tap."""
+    DIR="/data/user/0/com.kami.prayers/shared_prefs"
+    open('/tmp/pw.xml','w',encoding='utf-8').write(
+        "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"
+        "    <boolean name=\"prayer_setup_confirmed_v1\" value=\"true\" />\n"
+        "    <int name=\"key_calc_method\" value=\"1\" />\n"
+        "    <string name=\"key_city_name\">Mecca, Saudi Arabia</string>\n</map>\n")
+    sh("adb push /tmp/pw.xml /sdcard/pw.xml >/dev/null 2>&1")
+    sh("adb shell mkdir -p "+DIR)
+    sh('adb shell "cp /sdcard/pw.xml %s/prayer_times_prefs.xml"' % DIR)
+    sh("adb shell chown $(adb shell stat -c '%%u:%%g' /data/user/0/com.kami.prayers 2>/dev/null) %s/prayer_times_prefs.xml" % DIR)
+    sh("adb shell chmod 660 %s/prayer_times_prefs.xml" % DIR)
+    open('/tmp/gw.xml','w',encoding='utf-8').write(
+        "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"
+        "    <boolean name=\"explained\" value=\"true\" />\n</map>\n")
+    sh("adb push /tmp/gw.xml /sdcard/gw.xml >/dev/null 2>&1")
+    sh('adb shell "cp /sdcard/gw.xml %s/kami_glass_access_setup.xml"' % DIR)
+    sh("adb shell chown $(adb shell stat -c '%%u:%%g' /data/user/0/com.kami.prayers 2>/dev/null) %s/kami_glass_access_setup.xml" % DIR)
+    sh("adb shell chmod 660 %s/kami_glass_access_setup.xml" % DIR)
+    note("prefs seeded")
+
 def main_screen(xml):
     ns=nodes(xml)
     return (find(ns,"مواقيت الصلاة") is not None) and (find(ns,"خلّينا نضبط المواقيت") is None)
@@ -72,10 +94,17 @@ def clear_sys(ns):
 def ensure_ready(tag):
     sh("adb shell am force-stop "+PKG); time.sleep(2)
     sh("adb shell am start -n %s/com.example.MainActivity"%PKG); time.sleep(14)
-    for i in range(14):
+    for i in range(24):
         xml=dump("%s_%d"%(tag,i)); ns=nodes(xml)
         if clear_sys(ns): continue
         if main_screen(xml): return True
+        # a picker dialog hides the wizard header, so answer it first
+        if find(ns,"اختار المدينة"):
+            d=find(ns,"تأكيد المدينة المحفوظة")
+            if d: tap(d); note("city dialog"); continue
+        if find(ns,"اختار طريقة الحساب"):
+            d=find(ns,"Umm Al-Qura")
+            if d: tap(d); note("method dialog"); continue
         hdr=find(ns,"خلّينا نضبط المواقيت")
         if hdr:
             n=find(ns,"Umm Al-Qura") or find(ns,"تأكيد المدينة المحفوظة")
@@ -92,101 +121,84 @@ def ensure_ready(tag):
         sh("adb shell am start -n %s/com.example.MainActivity"%PKG); time.sleep(6)
     return False
 
+seed()
 note("ready: %s"%ensure_ready("r"))
 xml=dump("app"); summ("app",xml); shot("a_app")
 
-# ---- launcher: fresh, then long-press empty area -> Widgets
-sh("adb shell am force-stop com.google.android.apps.nexuslauncher"); time.sleep(2)
-sh("adb shell input keyevent 3"); time.sleep(8)
-sh("adb shell input swipe 540 1150 540 1150 1200"); time.sleep(4)
-xml=dump("h1"); ns=summ("h1",xml); shot("h1_menu")
-note("menu: %s"%"; ".join((x["desc"] or x["text"])[:18] for x in ns if (x["text"] or x["desc"]))[:180])
-w=find(ns,"Widgets","الودجات","ودجات")
-if w: tap(w,5)
-else:
-    sh("adb shell input keyevent 4"); time.sleep(2)
-xml=dump("h2"); ns=summ("h2",xml); shot("h2_picker")
-note("picker: %d nodes"%len(ns))
-cell=None
-for i in range(7):
-    ns=nodes(xml)
-    cell=find_cell(ns)
-    if cell: break
-    sh("adb shell input swipe 540 1700 540 800 350"); time.sleep(2)
-    xml=dump("h3_%d"%i); summ("h3_%d"%i,xml); shot("h3_%d"%i)
-if cell:
-    note("cell: %s at %d,%d box [%d,%d][%d,%d]"%((cell["desc"] or cell["text"])[:40],cell["cx"],cell["cy"],cell["x1"],cell["y1"],cell["x2"],cell["y2"]))
-else:
-    note("pill widget not found in picker")
+# ---- launcher: fresh, then long-press empty area -> Widgets -> the app -> its widget list
+def open_widget_list(tag):
+    sh("adb shell am force-stop com.google.android.apps.nexuslauncher"); time.sleep(2)
+    sh("adb shell input keyevent 3"); time.sleep(8)
+    sh("adb shell input swipe 540 1150 540 1150 1200"); time.sleep(4)
+    xml=dump(tag+"_m"); ns=nodes(xml)
+    note("%s menu: %s"%(tag,"; ".join((x["desc"] or x["text"])[:16] for x in ns if (x["text"] or x["desc"]))[:140]))
+    w=find(ns,"Widgets","الودجات","ودجات")
+    if w: tap(w,5)
+    else:
+        sh("adb shell input keyevent 4"); time.sleep(2)
+    xml=dump(tag+"_p"); ns=nodes(xml); shot(tag+"_picker")
+    note("%s picker: %d nodes"%(tag,len(ns)))
+    app=find(ns,"سراج","Kami")
+    if app:
+        note("%s app entry %s at %d,%d"%(tag,(app["desc"] or app["text"])[:16],app["cx"],app["cy"]))
+        tap(app,5)
+    xml=dump(tag+"_a"); summ(tag+"_a",xml); shot(tag+"_app")
+    note("%s list: %s"%(tag,"; ".join((x["desc"] or x["text"])[:22] for x in nodes(xml) if (x["text"] or x["desc"]))[:220]))
+    for i in range(8):
+        c=find_cell(nodes(xml))
+        if c: return c,xml
+        sh("adb shell input swipe 540 1750 540 800 350"); time.sleep(2)
+        xml=dump(tag+"_s%d"%i); summ(tag+"_s%d"%i,xml); shot(tag+"_s%d"%i)
+    return None,xml
 
-def widget_on_home(tag):
-    sh("adb shell input keyevent 3"); time.sleep(3)
-    xml=dump(tag); ns=nodes(xml)
-    summ(tag,xml); shot(tag)
-    names=[x for x in ns if x["text"] in ("الفجر","الظهر","العصر","المغرب","العشاء","الشروق")]
-    return (names, xml)
+def home_shot(tag):
+    sh("adb shell input keyevent 3"); time.sleep(4)
+    xml=dump(tag); ns=summ(tag,xml); shot(tag)
+    names=[x for x in ns if x["text"] in ("الفجر","الظهر","العصر","المغرب","العشاء")]
+    return names,xml
 
 placed=False
+cell,xml = open_widget_list("w1")
 if cell:
-    # 1) tap to add
-    tap(cell,5)
-    f=focus(); note("focus after tap: %s"%f.replace("\n"," | ")[:120])
-    xml=dump("h4"); ns=summ("h4",xml); shot("h4_after_tap")
-    note("after tap: %s"%"; ".join((x["desc"] or x["text"])[:20] for x in ns if (x["text"] or x["desc"]))[:200])
-    names,xml=widget_on_home("h5")
-    placed=len(names)>0
-    note("placed after tap: %s"%placed)
-    if not placed:
-        # 2) drag-and-drop from the picker cell
-        sh("adb shell input keyevent 3"); time.sleep(2)
-        sh("adb shell input swipe 540 1150 540 1150 1200"); time.sleep(3)
-        xml=dump("d1"); ns=nodes(xml)
-        w=find(ns,"Widgets","الودجات")
-        if w: tap(w,5)
-        xml=dump("d2"); ns=nodes(xml)
-        for i in range(7):
-            cell=find_cell(nodes(xml))
-            if cell: break
-            sh("adb shell input swipe 540 1700 540 800 350"); time.sleep(2)
-            xml=dump("d3_%d"%i)
-        if cell:
-            note("drag from %d,%d"%(cell["cx"],cell["cy"]))
-            sh("adb shell input draganddrop %d %d %d %d 1600"%(cell["cx"],cell["cy"],540,900)); time.sleep(6)
-            f=focus(); note("focus after drag: %s"%f.replace("\n"," | ")[:120])
-            xml=dump("d4"); ns=summ("d4",xml); shot("d4_after_drag")
-            note("after drag: %s"%"; ".join((x["desc"] or x["text"])[:20] for x in ns if (x["text"] or x["desc"]))[:200])
-            names,xml=widget_on_home("d5")
-            placed=len(names)>0
-            note("placed after drag: %s"%placed)
-    if not placed and cell:
-        # 3) motionevent long-press drag
-        sh("adb shell input keyevent 3"); time.sleep(2)
-        sh("adb shell input swipe 540 1150 540 1150 1200"); time.sleep(3)
-        xml=dump("m1"); ns=nodes(xml)
-        w=find(ns,"Widgets","الودجات")
-        if w: tap(w,5)
-        xml=dump("m2"); ns=nodes(xml)
-        for i in range(7):
-            cell=find_cell(nodes(xml))
-            if cell: break
-            sh("adb shell input swipe 540 1700 540 800 350"); time.sleep(2)
-            xml=dump("m3_%d"%i)
-        if cell:
-            x1,y1=cell["cx"],cell["cy"]; x2,y2=540,900
-            sh("adb shell input motionevent DOWN %d %d"%(x1,y1)); time.sleep(1.2)
-            for i in range(1,9):
-                sh("adb shell input motionevent MOVE %d %d"%(x1+(x2-x1)*i//8, y1+(y2-y1)*i//8)); time.sleep(0.15)
-            time.sleep(0.5)
-            sh("adb shell input motionevent UP %d %d"%(x2,y2)); time.sleep(6)
-            f=focus(); note("focus after move-drag: %s"%f.replace("\n"," | ")[:120])
-            xml=dump("m4"); ns=summ("m4",xml); shot("m4_after_drag")
-            note("after move-drag: %s"%"; ".join((x["desc"] or x["text"])[:20] for x in ns if (x["text"] or x["desc"]))[:200])
-            names,xml=widget_on_home("m5")
-            placed=len(names)>0
-            note("placed after move-drag: %s"%placed)
+    note("cell: %s box [%d,%d][%d,%d]"%((cell["desc"] or cell["text"])[:40],cell["x1"],cell["y1"],cell["x2"],cell["y2"]))
+    tap(cell,6)
+    note("focus after tap: %s"%focus().replace("\n"," | ")[:120])
+    names,xml=home_shot("h_tap"); placed=len(names)>0
+    note("placed after tap: %s (%d names)"%(placed,len(names)))
+else:
+    note("tracker cell not found in the app's widget list")
+
+if not placed:
+    cell,_=open_widget_list("w2")
+    if cell:
+        note("draganddrop from %d,%d"%(cell["cx"],cell["cy"]))
+        sh("adb shell input draganddrop %d %d %d %d 1600"%(cell["cx"],cell["cy"],540,900)); time.sleep(6)
+        note("focus after drag: %s"%focus().replace("\n"," | ")[:120])
+        names,xml=home_shot("h_drag"); placed=len(names)>0
+        note("placed after drag: %s (%d names)"%(placed,len(names)))
+
+if not placed:
+    cell,_=open_widget_list("w3")
+    if cell:
+        x1,y1,x2,y2=cell["cx"],cell["cy"],540,900
+        note("motionevent drag from %d,%d"%(x1,y1))
+        sh("adb shell input motionevent DOWN %d %d"%(x1,y1)); time.sleep(1.2)
+        for i in range(1,9):
+            sh("adb shell input motionevent MOVE %d %d"%(x1+(x2-x1)*i//8, y1+(y2-y1)*i//8)); time.sleep(0.15)
+        time.sleep(0.5)
+        sh("adb shell input motionevent UP %d %d"%(x2,y2)); time.sleep(6)
+        note("focus after move-drag: %s"%focus().replace("\n"," | ")[:120])
+        names,xml=home_shot("h_move"); placed=len(names)>0
+        note("placed after move-drag: %s (%d names)"%(placed,len(names)))
 
 note("FINAL placed: %s"%placed)
-note("appwidgets: %s"%sh("adb shell dumpsys appwidget | grep -iE 'com.kami|appWidgetId' | head -20").replace("\n"," | ")[:400])
+note("appwidgets: %s"%sh("adb shell dumpsys appwidget | grep -iE 'com.kami|appWidgetId' | head -24").replace("\n"," | ")[:500])
+# the in-app row for the sync comparison
+sh("adb shell am start -n %s/com.example.MainActivity"%PKG); time.sleep(10)
+xml=dump("inapp"); summ("inapp",xml); shot("inapp")
+for k in range(3):
+    sh("adb shell input swipe 540 1600 540 900 300"); time.sleep(2)
+xml=dump("inapp2"); summ("inapp2",xml); shot("inapp2")
 open("%s/log.txt"%OUT,"w").write(sh("adb logcat -d | grep -iE 'FATAL|AndroidRuntime|AppWidget|RemoteViews|kami' | tail -120"))
 open("%s/crash.txt"%OUT,"w").write(sh("adb logcat -d -b crash"))
 open("%s/notes.txt"%OUT,"w",encoding="utf-8").write("\n".join(notes)+"\n")
