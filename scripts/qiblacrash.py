@@ -49,6 +49,28 @@ sh("adb shell settings put global hide_error_dialogs 0")
 note(sh("adb install -r -g test/app3.apk").strip()[-70:])
 note("sensors: %s"%sh("adb shell dumpsys sensorservice | grep -iE '^[0-9]+\)|Sensor List' | head -12").replace("\n"," | ")[:300])
 
+def seed():
+    """Write the setup answer straight into the app's prefs so the wizard does not block the tap."""
+    DIR="/data/user/0/com.kami.prayers/shared_prefs"
+    open('/tmp/pw.xml','w',encoding='utf-8').write(
+        "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"
+        "    <boolean name=\"prayer_setup_confirmed_v1\" value=\"true\" />\n"
+        "    <int name=\"key_calc_method\" value=\"1\" />\n"
+        "    <string name=\"key_city_name\">Mecca, Saudi Arabia</string>\n</map>\n")
+    sh("adb push /tmp/pw.xml /sdcard/pw.xml >/dev/null 2>&1")
+    sh("adb shell mkdir -p "+DIR)
+    sh('adb shell "cp /sdcard/pw.xml %s/prayer_times_prefs.xml"' % DIR)
+    sh("adb shell chown $(adb shell stat -c '%u:%g' /data/user/0/com.kami.prayers 2>/dev/null) %s/prayer_times_prefs.xml" % DIR)
+    sh("adb shell chmod 660 %s/prayer_times_prefs.xml" % DIR)
+    open('/tmp/gw.xml','w',encoding='utf-8').write(
+        "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"
+        "    <boolean name=\"explained\" value=\"true\" />\n</map>\n")
+    sh("adb push /tmp/gw.xml /sdcard/gw.xml >/dev/null 2>&1")
+    sh('adb shell "cp /sdcard/gw.xml %s/kami_glass_access_setup.xml"' % DIR)
+    sh("adb shell chown $(adb shell stat -c '%u:%g' /data/user/0/com.kami.prayers 2>/dev/null) %s/kami_glass_access_setup.xml" % DIR)
+    sh("adb shell chmod 660 %s/kami_glass_access_setup.xml" % DIR)
+    note("prefs seeded")
+
 def main_screen(xml):
     ns=nodes(xml)
     return (find(ns,"مواقيت الصلاة") is not None) and (find(ns,"خلّينا نضبط المواقيت") is None)
@@ -62,10 +84,20 @@ def clear_sys(ns):
 def ensure_ready(tag):
     sh("adb shell am force-stop "+PKG); time.sleep(2)
     sh("adb shell am start -n %s/com.example.MainActivity"%PKG); time.sleep(14)
-    for i in range(14):
+    for i in range(24):
         xml=dump("%s_%d"%(tag,i)); ns=nodes(xml)
         if clear_sys(ns): continue
         if main_screen(xml): return True
+        # a picker dialog hides the wizard header, so answer it first
+        d=find(ns,"تأكيد المدينة المحفوظة") or find(ns,"Umm Al-Qura")
+        if d and find(ns,"اختار المدينة") is None and find(ns,"اختار طريقة الحساب") is None:
+            tap(d); note("dialog %s"%((d["desc"] or d["text"])[:26])); continue
+        if find(ns,"اختار المدينة"):
+            d=find(ns,"تأكيد المدينة المحفوظة")
+            if d: tap(d); note("city dialog"); continue
+        if find(ns,"اختار طريقة الحساب"):
+            d=find(ns,"Umm Al-Qura")
+            if d: tap(d); note("method dialog"); continue
         if find(ns,"خلّينا نضبط المواقيت"):
             n=find(ns,"Umm Al-Qura") or find(ns,"تأكيد المدينة المحفوظة")
             if n: tap(n); continue
@@ -81,6 +113,7 @@ def ensure_ready(tag):
         sh("adb shell am start -n %s/com.example.MainActivity"%PKG); time.sleep(6)
     return False
 
+seed()
 note("ready: %s"%ensure_ready("r"))
 xml=dump("app"); ns=summ("app",xml); shot("a_app")
 btn=find(ns,"القبلة")
