@@ -20,6 +20,16 @@ def nodes(xml):
                         text=(t.group(1) if t else ""),desc=(d.group(1) if d else ""),
                         clk=(k.group(1)=="true" if k else False)))
     return out
+def clear_sys(ns):
+    for n in ns:
+        hay=(n["desc"] or "")+" "+(n["text"] or "")
+        if "isn't responding" in hay or "يستجيب" in hay or "Close app" in hay:
+            pass
+    w=find(ns,"Wait","انتظار")
+    if w:
+        sh("adb shell input tap %d %d"%(w["cx"],w["cy"])); time.sleep(2); return True
+    return False
+
 def find(ns,*w):
     for n in ns:
         hay=(n["desc"] or "")+" "+(n["text"] or "")
@@ -50,6 +60,11 @@ sh("adb shell chown $(adb shell stat -c '%%u:%%g' /data/user/0/com.kami.prayers 
 sh("adb shell chmod 660 %s/prayer_times_prefs.xml" % DIR)
 sh("adb shell am force-stop "+PKG); time.sleep(2)
 sh("adb shell am start -n %s/com.example.MainActivity"%PKG); time.sleep(14)
+for i in range(6):
+    xml=dump("pre%d"%i); ns=nodes(xml)
+    if clear_sys(ns): continue
+    if find(ns,"مواقيت الصلاة","المصحف"): break
+    sh("adb shell am start -n %s/com.example.MainActivity"%PKG); time.sleep(8)
 xml=dump("app"); ns=nodes(xml)
 note("app: %s"%"; ".join((n["desc"] or n["text"])[:18] for n in ns if (n["text"] or n["desc"]))[:200])
 # the mushaf tab is the second bar slot from the left in RTL: its label is المصحف
