@@ -31,6 +31,13 @@ def tapxy(x,y,w=3):
     sh("adb shell input tap %d %d"%(x,y)); time.sleep(w)
 def shot(n):
     sh("adb exec-out screencap -p > %s/%s.png"%(OUT,n)); return os.path.getsize("%s/%s.png"%(OUT,n))
+def find_cell(ns):
+    """The tracker widget cell in the picker: label متتبع الصلوات, 4 wide by 1 high."""
+    for n in ns:
+        hay=(n["desc"] or "")+" "+(n["text"] or "")
+        if "متتبع" in hay or "4 wide by 1" in hay or "4 × 1" in hay:
+            return n
+    return None
 def focus(): return sh("adb shell dumpsys window | grep -E 'mCurrentFocus' | head -2").strip()
 def summ(name,xml):
     ns=nodes(xml)
@@ -100,17 +107,10 @@ else:
     sh("adb shell input keyevent 4"); time.sleep(2)
 xml=dump("h2"); ns=summ("h2",xml); shot("h2_picker")
 note("picker: %d nodes"%len(ns))
-# search the picker for the pill widget
-s=[x for x in ns if x["cls"].endswith("EditText")]
-if s:
-    tap(s[0],2); sh("adb shell input text pill"); time.sleep(4)
-    xml=dump("h2s"); ns=summ("h2s",xml); shot("h2_search")
-    note("search: %s"%"; ".join((x["desc"] or x["text"])[:26] for x in ns if (x["text"] or x["desc"]))[:260])
-
 cell=None
-for i in range(5):
+for i in range(7):
     ns=nodes(xml)
-    cell=find(ns,"Prayer Pill","كبسولة الصلاة")
+    cell=find_cell(ns)
     if cell: break
     sh("adb shell input swipe 540 1700 540 800 350"); time.sleep(2)
     xml=dump("h3_%d"%i); summ("h3_%d"%i,xml); shot("h3_%d"%i)
@@ -144,11 +144,11 @@ if cell:
         w=find(ns,"Widgets","الودجات")
         if w: tap(w,5)
         xml=dump("d2"); ns=nodes(xml)
-        s=[x for x in ns if x["cls"].endswith("EditText")]
-        if s:
-            tap(s[0],2); sh("adb shell input text pill"); time.sleep(4)
-            xml=dump("d3"); ns=nodes(xml)
-        cell=find(ns,"Prayer Pill","كبسولة الصلاة")
+        for i in range(7):
+            cell=find_cell(nodes(xml))
+            if cell: break
+            sh("adb shell input swipe 540 1700 540 800 350"); time.sleep(2)
+            xml=dump("d3_%d"%i)
         if cell:
             note("drag from %d,%d"%(cell["cx"],cell["cy"]))
             sh("adb shell input draganddrop %d %d %d %d 1600"%(cell["cx"],cell["cy"],540,900)); time.sleep(6)
@@ -166,11 +166,11 @@ if cell:
         w=find(ns,"Widgets","الودجات")
         if w: tap(w,5)
         xml=dump("m2"); ns=nodes(xml)
-        s=[x for x in ns if x["cls"].endswith("EditText")]
-        if s:
-            tap(s[0],2); sh("adb shell input text pill"); time.sleep(4)
-            xml=dump("m3"); ns=nodes(xml)
-        cell=find(ns,"Prayer Pill","كبسولة الصلاة")
+        for i in range(7):
+            cell=find_cell(nodes(xml))
+            if cell: break
+            sh("adb shell input swipe 540 1700 540 800 350"); time.sleep(2)
+            xml=dump("m3_%d"%i)
         if cell:
             x1,y1=cell["cx"],cell["cy"]; x2,y2=540,900
             sh("adb shell input motionevent DOWN %d %d"%(x1,y1)); time.sleep(1.2)
