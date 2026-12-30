@@ -182,6 +182,11 @@ clear_gate("g2")
 close_dialog()
 sh("adb shell input tap 90 2224"); time.sleep(5)
 xml = dump("s0"); ns = summary("s0", xml); shot("s0_settings")
+app = find(ns, "المظهر واللغة")
+if app:
+    sh("adb shell input tap %d %d" % (app["cx"], app["cy"])); time.sleep(4)
+    xml = dump("s0b"); ns = summary("s0b", xml); shot("s0b_appearance")
+    notes.append("appearance page: %d nodes | %s" % (len(ns), "; ".join((x["desc"] or x["text"])[:18] for x in ns if (x["text"] or x["desc"]))[:160]))
 notes.append("settings page: %d nodes | %s" % (len(ns), "; ".join((x["desc"] or x["text"])[:16] for x in ns if (x["text"] or x["desc"]))[:140]))
 found = False
 for i in range(14):
