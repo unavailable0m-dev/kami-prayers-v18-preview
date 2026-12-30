@@ -192,7 +192,16 @@ if not found:
 src_line = find(ns, "المصدر:")
 notes.append("source line: %s" % ((src_line["desc"] or src_line["text"]) if src_line else "NOT FOUND"))
 notes.append("mode subtitle: %s" % "; ".join((x["desc"] or x["text"]) for x in ns if ("ثابت —" in (x["text"] or "") or "متحرك —" in (x["text"] or "")))[:120])
+# scroll to the very end first: the last row must clear the floating bottom bar, not hide behind it
+for k in range(4):
+    sh("adb shell input swipe 540 1900 540 1100 250"); time.sleep(2)
+xml = dump("send"); ns = summary("send", xml); shot("s_row_end")
 pick = find(ns, "اختيار صورة", "تغيير الصورة")
+if pick:
+    bar = find(ns, "الإعدادات")
+    notes.append("at max scroll: picker button y1=%d y2=%d ; bottom bar y1=%s" % (
+        pick["y1"], pick["y2"], bar["y1"] if bar else "n/a"))
+    notes.append("button clears the bar: %s" % ("YES" if (bar is None or pick["y2"] <= bar["y1"]) else "NO"))
 for k in range(8):
     if pick:
         break
