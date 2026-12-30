@@ -17,8 +17,13 @@ def dismiss(name):
     """Clear a system dialog (launcher ANR, glass explainer) before the real capture."""
     for i in range(4):
         xml = raw_dump("%s_d%d" % (name, i))
-        if "Close app" in xml and "Wait" in xml:
-            sh("adb shell input tap 540 1359"); time.sleep(2); continue
+        if "isn't responding" in xml or ("Close app" in xml and "Wait" in xml):
+            w = find(nodes(xml), "Wait", "انتظار")
+            if w:
+                tap(w, 3)
+            else:
+                sh("adb shell input tap 540 1359"); time.sleep(2)
+            continue
         if "المتابعة بدون الصلاحية" in xml:
             sh("adb shell input tap 540 1868"); time.sleep(2); continue
         return xml
@@ -145,6 +150,7 @@ def walk_setup(tag):
     notes.append("wizard did not finish in 18 steps")
     return False
 
+time.sleep(20)
 sh("adb shell am force-stop com.google.android.apps.nexuslauncher")
 sh("adb shell am force-stop " + PKG)
 sh("adb shell am start -n %s/com.example.MainActivity" % PKG)
