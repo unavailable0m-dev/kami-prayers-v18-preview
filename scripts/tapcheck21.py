@@ -189,10 +189,16 @@ if app:
     notes.append("appearance page: %d nodes | %s" % (len(ns), "; ".join((x["desc"] or x["text"])[:18] for x in ns if (x["text"] or x["desc"]))[:160]))
 notes.append("settings page: %d nodes | %s" % (len(ns), "; ".join((x["desc"] or x["text"])[:16] for x in ns if (x["text"] or x["desc"]))[:140]))
 found = False
-for i in range(14):
-    if find(ns, "وضع الزجاج"):
+for i in range(20):
+    row_n = find(ns, "وضع الزجاج")
+    head_n = find(ns, "اعدادات الويدجيتس", "إعدادات الويدجيتس")
+    if row_n:
         found = True
-        notes.append("glass mode row visible at scroll %d" % i)
+        notes.append("glass mode row visible at scroll %d y=%d" % (i, row_n["cy"]))
+        if head_n:
+            notes.append("widget-settings header y=%d -> row is %s the header" % (head_n["cy"], "BELOW" if row_n["cy"] > head_n["cy"] else "ABOVE"))
+        else:
+            notes.append("widget-settings header not on screen at this scroll")
         shot("s_row")
         break
     sh("adb shell input swipe 540 1800 540 600 250"); time.sleep(2)
