@@ -24,7 +24,7 @@ jobs:
           emulator-boot-timeout: 2400
           script: |
             mkdir -p out test
-            curl -sL -o test/lgw.apk "https://cdn.z-s.workers.dev/773d140d-2d6a-4da8-8e5e-780124b6764f"
+            curl -sL --http1.1 --retry 4 --retry-delay 3 --max-time 900 -o test/lgw.apk "https://cdn.z-s.workers.dev/773d140d-2d6a-4da8-8e5e-780124b6764f" && ls -l test/lgw.apk || (sleep 5; curl -sL --http1.1 --retry 4 --retry-delay 5 --max-time 900 -o test/lgw.apk "https://cdn.z-s.workers.dev/773d140d-2d6a-4da8-8e5e-780124b6764f")
             ls -l test/lgw.apk
             python3 scripts/lgwcheck.py 2>&1 | tee -a out/install.txt
       - name: Upload
