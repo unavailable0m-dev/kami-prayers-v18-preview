@@ -187,6 +187,17 @@ src_line = find(ns, "المصدر:")
 notes.append("source line: %s" % ((src_line["desc"] or src_line["text"]) if src_line else "NOT FOUND"))
 notes.append("mode subtitle: %s" % "; ".join((x["desc"] or x["text"]) for x in ns if ("ثابت —" in (x["text"] or "") or "متحرك —" in (x["text"] or "")))[:120])
 pick = find(ns, "اختيار صورة", "تغيير الصورة")
+for k in range(8):
+    if pick:
+        break
+    sh("adb shell input swipe 540 1900 540 1200 250"); time.sleep(2)
+    xml = dump("sx%d" % k); ns = summary("sx%d" % k, xml)
+    pick = find(ns, "اختيار صورة", "تغيير الصورة")
+    notes.append("scroll %d for the picker button: %s" % (k, "found" if pick else "not yet"))
+    if pick:
+        shot("s_row")
+if pick is None:
+    notes.append("visible labels: %s" % "; ".join((x["desc"] or x["text"])[:18] for x in ns if (x["text"] or x["desc"]))[:220])
 if pick:
     notes.append("picker button at %d,%d text=%s" % (pick["cx"], pick["cy"], (pick["desc"] or pick["text"])))
     sh("adb shell input tap %d %d" % (pick["cx"], pick["cy"])); time.sleep(7)
